@@ -1,0 +1,56 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: R,Montserrat ExtraBold,54,&H00FFFFFF,&H00FFFFFF,&H00000000,&H90000000,1,0,0,0,100,100,0,0,1,5,3,8,70,70,1305,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:01.27,0:00:03.61,R,,0,0,0,,15-20 milyon euro, konuşulan rakam bu.
+Dialogue: 0,0:00:03.61,0:00:06.33,R,,0,0,0,,Geçen sezon Serie B'de 15 gol atan, bu sezon
+Dialogue: 0,0:00:06.33,0:00:09.51,R,,0,0,0,,Serie A'da şimdiden 4 asisti olan bir oyuncu.
+Dialogue: 0,0:00:10.10,0:00:12.86,R,,0,0,0,,Peki gerçekten Beşiktaş'ın aradığı sağ kanat mı?
+Dialogue: 0,0:00:17.00,0:00:19.46,R,,0,0,0,,İzlediğim maçlarda aldığım notlara geçelim.
+Dialogue: 0,0:00:19.72,0:00:21.73,R,,0,0,0,,Sol ayaklı ama sağ ayağını da gayet etkili
+Dialogue: 0,0:00:21.73,0:00:23.86,R,,0,0,0,,bir şekilde kullanabilen bir oyuncu.
+Dialogue: 0,0:00:24.35,0:00:26.04,R,,0,0,0,,Çok rahat adam geçebiliyor ayrıca.
+Dialogue: 0,0:00:26.04,0:00:29.28,R,,0,0,0,,Özellikle içeri kat etmesi her an bir tehdit oluşturuyor.
+Dialogue: 0,0:00:29.52,0:00:32.44,R,,0,0,0,,İlk kontrolü ve topla ivmelenmesi aradığımız tipte.
+Dialogue: 0,0:00:32.67,0:00:34.69,R,,0,0,0,,Sağıyla da etkili ortalar çıkarabiliyor.
+Dialogue: 0,0:00:34.69,0:00:37.53,R,,0,0,0,,Çalışkanlığı ve kurnazlığının yanında en iyi yanlarından
+Dialogue: 0,0:00:37.53,0:00:40.42,R,,0,0,0,,biri de gerçekten soğukkanlı bir bitirici olması.
+Dialogue: 0,0:00:44.67,0:00:47.19,R,,0,0,0,,Ve asıl an yine bire birdeki pozisyon.
+Dialogue: 0,0:00:47.19,0:00:50.12,R,,0,0,0,,İki oyuncunun baskısı altında hemen kafasını
+Dialogue: 0,0:00:50.12,0:00:52.58,R,,0,0,0,,kaldırıp boştaki Cichella'yı buluyor.
+Dialogue: 0,0:00:52.58,0:00:55.57,R,,0,0,0,,Cichella da ilk vuruşta ağları buluyor.
+Dialogue: 0,0:00:56.16,0:00:57.84,R,,0,0,0,,Bu pozisyon oyuncunun soğukkanlılığını
+Dialogue: 0,0:00:57.84,0:00:59.96,R,,0,0,0,,ve rahat adam geçebildiğini gösteriyor.
+Dialogue: 0,0:01:04.71,0:01:05.91,R,,0,0,0,,Gelelim asıl soruya:
+Dialogue: 0,0:01:05.91,0:01:08.47,R,,0,0,0,,bu oyuncu 15-20 milyon euro eder mi?
+Dialogue: 0,0:01:08.96,0:01:11.82,R,,0,0,0,,Frosinone onu Ocak 2024'te Rouen'dan
+Dialogue: 0,0:01:11.82,0:01:14.45,R,,0,0,0,,sadece 300 bin euroya almış.
+Dialogue: 0,0:01:14.88,0:01:16.64,R,,0,0,0,,Haziran 2026'da Transfermarkt
+Dialogue: 0,0:01:16.64,0:01:18.62,R,,0,0,0,,değeri 7,5 milyon euroydu.
+Dialogue: 0,0:01:18.95,0:01:20.85,R,,0,0,0,,Frosinone ise 15 ile 20 milyon
+Dialogue: 0,0:01:20.85,0:01:22.88,R,,0,0,0,,euro arasında bir rakam istiyor.
+Dialogue: 0,0:01:22.88,0:01:24.85,R,,0,0,0,,Bu arada Celtic'in 6 milyonluk,
+Dialogue: 0,0:01:24.85,0:01:28.80,R,,0,0,0,,Wolves ve Norwich'in 9 milyonluk teklifleri reddedilmiş.
+Dialogue: 0,0:01:29.15,0:01:32.21,R,,0,0,0,,Yani Frosinone satışa acele etmiyor.
+Dialogue: 0,0:01:35.10,0:01:36.19,R,,0,0,0,,Benim son yorumum:
+Dialogue: 0,0:01:36.19,0:01:39.95,R,,0,0,0,,eğer gerçekten 15-20 milyon seviyesinde bir ödeme yapılacaksa,
+Dialogue: 0,0:01:39.95,0:01:43.44,R,,0,0,0,,bonservis bu kalitede bir oyuncu için pahalı kalır.
+Dialogue: 0,0:01:44.01,0:01:46.39,R,,0,0,0,,Ve beklentilerin altında kalabilme ihtimali var.
+Dialogue: 0,0:01:46.39,0:01:48.22,R,,0,0,0,,Çünkü burası büyük bir camia.
+Dialogue: 0,0:01:48.49,0:01:51.52,R,,0,0,0,,Ve oyuncunun büyük bir camiada oynamışlığı yok.
+Dialogue: 0,0:01:51.93,0:01:52.83,R,,0,0,0,,Ancak benim görüşüm:
+Dialogue: 0,0:01:52.83,0:01:55.03,R,,0,0,0,,pozisyonları daha iyi değerlendirebilen,
+Dialogue: 0,0:01:55.40,0:01:58.72,R,,0,0,0,,daha kaba tabirle akıllı top kullanabilen ve pozisyonlarda
+Dialogue: 0,0:01:58.72,0:02:04.60,R,,0,0,0,,maksimum seviyede katkı sağlayabilmesi gerekiyor ki ancak Beşiktaş seviyesinde bir oyuncu olsun.
+Dialogue: 0,0:02:05.26,0:02:06.64,R,,0,0,0,,Peki sen ne düşünüyorsun?
+Dialogue: 0,0:02:07.09,0:02:10.32,R,,0,0,0,,Ghedjemis Beşiktaş'a gelse bu paraya değer mi?
+Dialogue: 0,0:02:10.55,0:02:11.72,R,,0,0,0,,Yorumlarda buluşalım.
