@@ -1,0 +1,204 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Bot,Montserrat ExtraBold,44,&H00FFFFFF,&H00FFFFFF,&H40000000,&H40000000,1,0,0,0,100,100,0,0,3,10,0,2,200,200,16,1
+Style: TopR,Montserrat ExtraBold,44,&H00FFFFFF,&H00FFFFFF,&H40000000,&H40000000,1,0,0,0,100,100,0,0,3,10,0,9,960,50,52,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:01.27,0:00:03.61,Bot,,0,0,0,,15-20 milyon euro, konuşulan rakam bu.
+Dialogue: 0,0:00:03.61,0:00:06.33,Bot,,0,0,0,,Geçen sezon Serie B'de 15 gol atan, bu sezon
+Dialogue: 0,0:00:06.33,0:00:09.51,Bot,,0,0,0,,Serie A'da şimdiden 4 asisti olan bir oyuncu.
+Dialogue: 0,0:00:10.10,0:00:12.86,Bot,,0,0,0,,Peki gerçekten Beşiktaş'ın aradığı sağ kanat mı?
+Dialogue: 0,0:00:23.90,0:00:25.97,Bot,,0,0,0,,Hepinize merhaba arkadaşlar, ben Sefer.
+Dialogue: 0,0:00:25.97,0:00:28.68,Bot,,0,0,0,,Bugün sizlerle beraber yeni serimiz olan Gündemdeki
+Dialogue: 0,0:00:28.68,0:00:30.57,Bot,,0,0,0,,Oyuncu'nun ilk bölümündeyiz.
+Dialogue: 0,0:00:30.91,0:00:34.33,Bot,,0,0,0,,İlk konuğumuz, Frosinone forması giyen 24 yaşındaki
+Dialogue: 0,0:00:34.33,0:00:37.88,Bot,,0,0,0,,sol ayaklı sağ kanat oyuncusu Farès Ghedjemis olacak.
+Dialogue: 0,0:00:37.88,0:00:41.83,Bot,,0,0,0,,Bu videoyu çekmek için Ghedjemis'in 3 maçını izledim.
+Dialogue: 0,0:00:42.31,0:00:44.15,Bot,,0,0,0,,Frosinone-Lecce, Frosinone-Parma
+Dialogue: 0,0:00:44.15,0:00:45.87,Bot,,0,0,0,,ve Frosinone-Inter maçlarıydı.
+Dialogue: 0,0:00:45.87,0:00:48.51,Bot,,0,0,0,,Yeterli bilgi seviyesine ulaştığımı düşündüğüm
+Dialogue: 0,0:00:48.51,0:00:50.80,Bot,,0,0,0,,için de video çekme kararı aldım.
+Dialogue: 0,0:00:51.14,0:00:52.50,Bot,,0,0,0,,Ve videoya geçelim.
+Dialogue: 0,0:00:54.94,0:00:56.53,Bot,,0,0,0,,Önce kendi evimize bakalım:
+Dialogue: 0,0:00:56.53,0:00:59.23,Bot,,0,0,0,,Beşiktaş sağ kanatta bu sezon ne yaptı?
+Dialogue: 0,0:00:59.56,0:01:02.83,Bot,,0,0,0,,Černý 710 dakikada 3 gol 1 asist üretmiş.
+Dialogue: 0,0:01:02.83,0:01:06.65,Bot,,0,0,0,,Rashica 257 dakikada 1 gol atıp asist yapamamış.
+Dialogue: 0,0:01:06.65,0:01:10.64,Bot,,0,0,0,,Poku ise 378 dakikada 2 gol 2 asistte kalmış.
+Dialogue: 0,0:01:11.50,0:01:13.49,Bot,,0,0,0,,Üçü de kötü değil ama kimse o bölgeye
+Dialogue: 0,0:01:13.49,0:01:14.95,Bot,,0,0,0,,tam olarak sahip çıkamamış.
+Dialogue: 0,0:01:14.95,0:01:16.35,Bot,,0,0,0,,Sağ kanat hâlâ Beşiktaş'ın
+Dialogue: 0,0:01:16.35,0:01:18.58,Bot,,0,0,0,,arayış içinde olduğu bir pozisyon.
+Dialogue: 0,0:01:21.74,0:01:23.69,Bot,,0,0,0,,Peki ligin geneline bakınca durum ne?
+Dialogue: 0,0:01:23.69,0:01:25.33,Bot,,0,0,0,,Performans indeksine göre Süper
+Dialogue: 0,0:01:25.33,0:01:27.58,Bot,,0,0,0,,Lig'in en iyi sağ kanatları bunlar.
+Dialogue: 0,0:01:27.97,0:01:30.53,Bot,,0,0,0,,Zirvede 211 puanla Fenerbahçe'den
+Dialogue: 0,0:01:30.53,0:01:32.55,Bot,,0,0,0,,Mason Greenwood bulunuyor.
+Dialogue: 0,0:01:32.55,0:01:35.73,Bot,,0,0,0,,Greenwood 940 dakikada 8 gol 4 asistle 1.
+Dialogue: 0,0:01:35.73,0:01:36.67,Bot,,0,0,0,,sırada.
+Dialogue: 0,0:01:36.68,0:01:36.82,Bot,,0,0,0,,2.
+Dialogue: 0,0:01:36.82,0:01:39.91,Bot,,0,0,0,,sırada ise hemen arkasından Trabzonspor'dan
+Dialogue: 0,0:01:39.91,0:01:41.57,Bot,,0,0,0,,Muhammed Salah geliyor.
+Dialogue: 0,0:01:41.57,0:01:43.86,Bot,,0,0,0,,Salah 9 gol 4 asistle 2. sırada.
+Dialogue: 0,0:01:43.86,0:01:44.01,Bot,,0,0,0,,3.
+Dialogue: 0,0:01:44.01,0:01:47.93,Bot,,0,0,0,,sırada ise Galatasaray'dan Yunus Akgün bulunuyor.
+Dialogue: 0,0:01:47.97,0:01:49.91,Bot,,0,0,0,,Beşiktaş'tan iki isim listede:
+Dialogue: 0,0:01:49.91,0:01:52.12,Bot,,0,0,0,,Vaclav Černý 7. , İlhan Fakılı 10.
+Dialogue: 0,0:01:52.12,0:01:52.57,Bot,,0,0,0,,sırada.
+Dialogue: 0,0:01:52.57,0:01:55.10,Bot,,0,0,0,,İlhan bir sağ kanat oyuncusu olmamasına
+Dialogue: 0,0:01:55.10,0:02:00.10,Bot,,0,0,0,,rağmen Rashica ve Poku gibi sağ kanat oyuncularımızın önünde bulunuyor.
+Dialogue: 0,0:02:00.26,0:02:03.31,Bot,,0,0,0,,İlk 10'da bile bulunmuyor bu diğer ikisi.
+Dialogue: 0,0:02:03.87,0:02:06.48,Bot,,0,0,0,,Rakiplerimizin sağ kanatları gol ve asistte
+Dialogue: 0,0:02:06.48,0:02:08.55,Bot,,0,0,0,,bizden daha belirgin şekilde önde.
+Dialogue: 0,0:02:08.55,0:02:12.36,Bot,,0,0,0,,Greenwood ve Salah tek başına 12-13 gol katkısı yapıyor.
+Dialogue: 0,0:02:12.45,0:02:16.91,Bot,,0,0,0,,Bizim ise en iyi sağ kanat oyuncumuz olan Černý'nin 4.
+Dialogue: 0,0:02:19.41,0:02:21.47,Bot,,0,0,0,,Gelelim Ghedjemis'in rakamlarına.
+Dialogue: 0,0:02:21.47,0:02:24.82,Bot,,0,0,0,,Geçen sezon Serie B'de 37 maçta 15 gol 3 asist.
+Dialogue: 0,0:02:25.23,0:02:28.43,Bot,,0,0,0,,Frosinone'yi Serie A'ya taşıyan isimlerden biri.
+Dialogue: 0,0:02:28.43,0:02:30.30,Bot,,0,0,0,,Bu sezon Serie A'da 12 maçta
+Dialogue: 0,0:02:30.30,0:02:32.84,Bot,,0,0,0,,953 dakikada 2 gol 4 asisti var.
+Dialogue: 0,0:02:33.05,0:02:35.07,Bot,,0,0,0,,İlk bakışta toplam şut sayısı geçen
+Dialogue: 0,0:02:35.07,0:02:36.64,Bot,,0,0,0,,sezona göre az görünebilir.
+Dialogue: 0,0:02:36.64,0:02:39.13,Bot,,0,0,0,,Ama maç başına bakınca durum farklı.
+Dialogue: 0,0:02:39.36,0:02:40.70,Bot,,0,0,0,,2,9'dan 3,4'e çıkmış.
+Dialogue: 0,0:02:40.70,0:02:42.63,Bot,,0,0,0,,Yani gayet iyi bir performans.
+Dialogue: 0,0:02:42.63,0:02:44.10,Bot,,0,0,0,,Serie B'den çok farklı.
+Dialogue: 0,0:02:44.10,0:02:46.41,Bot,,0,0,0,,Serie A'da pozisyon bulmak için daha
+Dialogue: 0,0:02:46.41,0:02:48.72,Bot,,0,0,0,,fazla çabalıyor ve bunu yapabiliyor.
+Dialogue: 0,0:02:48.72,0:02:50.99,Bot,,0,0,0,,Kısacası çalışkan bir oyuncu.
+Dialogue: 0,0:02:54.62,0:02:56.24,Bot,,0,0,0,,Peki mevcut en iyi sağ kanadımız
+Dialogue: 0,0:02:56.24,0:02:58.32,Bot,,0,0,0,,Vaclav Černý ile karşılaştırınca?
+Dialogue: 0,0:02:58.79,0:03:02.69,Bot,,0,0,0,,Černý 3 golle golde önde, şutlarının %53'ü kaleyi bulmuş.
+Dialogue: 0,0:03:02.69,0:03:05.90,Bot,,0,0,0,,Ghedjemis'in ise 4 asisti ve 41 şutu var.
+Dialogue: 0,0:03:06.00,0:03:08.09,Bot,,0,0,0,,Şutlarının %41'i isabetli.
+Dialogue: 0,0:03:08.09,0:03:11.15,Bot,,0,0,0,,Ama asıl fark 90 dakikalık rakamlarda.
+Dialogue: 0,0:03:11.15,0:03:13.56,Bot,,0,0,0,,Ghedjemis her 90 dakikada 0,57
+Dialogue: 0,0:03:13.56,0:03:16.86,Bot,,0,0,0,,gol katkısı yapıyor, Černý ise 0,51.
+Dialogue: 0,0:03:17.32,0:03:18.61,Bot,,0,0,0,,Şutta da fark bir.
+Dialogue: 0,0:03:18.88,0:03:22.25,Bot,,0,0,0,,90 dakikada 3,9'a karşı 2,2.
+Dialogue: 0,0:03:22.73,0:03:25.10,Bot,,0,0,0,,Tabii farklı liglerden bahsediyoruz ama Ghedjemis
+Dialogue: 0,0:03:25.10,0:03:29.56,Bot,,0,0,0,,çok daha fazla oyunun içinde ve çok daha fazla tehdit üretiyor Vaclav Černý'ye göre.
+Dialogue: 0,0:03:32.70,0:03:35.16,Bot,,0,0,0,,İzlediğim maçlarda aldığım notlara geçelim.
+Dialogue: 0,0:03:35.42,0:03:37.43,Bot,,0,0,0,,Sol ayaklı ama sağ ayağını da gayet etkili
+Dialogue: 0,0:03:37.43,0:03:39.56,Bot,,0,0,0,,bir şekilde kullanabilen bir oyuncu.
+Dialogue: 0,0:03:40.05,0:03:41.74,Bot,,0,0,0,,Çok rahat adam geçebiliyor ayrıca.
+Dialogue: 0,0:03:41.74,0:03:44.98,Bot,,0,0,0,,Özellikle içeri kat etmesi her an bir tehdit oluşturuyor.
+Dialogue: 0,0:03:45.22,0:03:48.14,Bot,,0,0,0,,İlk kontrolü ve topla ivmelenmesi aradığımız tipte.
+Dialogue: 0,0:03:48.37,0:03:50.39,Bot,,0,0,0,,Sağıyla da etkili ortalar çıkarabiliyor.
+Dialogue: 0,0:03:50.39,0:03:53.23,Bot,,0,0,0,,Çalışkanlığı ve kurnazlığının yanında en iyi yanlarından
+Dialogue: 0,0:03:53.23,0:03:56.12,Bot,,0,0,0,,biri de gerçekten soğukkanlı bir bitirici olması.
+Dialogue: 0,0:04:01.51,0:04:03.74,TopR,,0,0,0,,Sahada bunu nasıl yapıyor ona bakalım.
+Dialogue: 0,0:04:03.74,0:04:05.67,TopR,,0,0,0,,Sağ kanattan başlıyor, topu almak
+Dialogue: 0,0:04:05.67,0:04:10.10,TopR,,0,0,0,,için içeri kat ediyor ve ceza sahası köşesinde şut ya da pas buluyor.
+Dialogue: 0,0:04:10.62,0:04:11.95,TopR,,0,0,0,,Ama tek bir silahı yok.
+Dialogue: 0,0:04:11.95,0:04:13.27,TopR,,0,0,0,,Dışarıdan gidip sağıyla
+Dialogue: 0,0:04:13.27,0:04:14.53,TopR,,0,0,0,,da ortalar açabiliyor.
+Dialogue: 0,0:04:14.53,0:04:15.91,TopR,,0,0,0,,Onu savunmak için tahmin
+Dialogue: 0,0:04:15.91,0:04:17.69,TopR,,0,0,0,,edilmesi zor bir oyuncu.
+Dialogue: 0,0:04:18.59,0:04:20.17,TopR,,0,0,0,,Topu kaybedince de geri koşuyor
+Dialogue: 0,0:04:20.17,0:04:21.85,TopR,,0,0,0,,ve bekini asla yalnız bırakmıyor.
+Dialogue: 0,0:04:21.85,0:04:23.42,TopR,,0,0,0,,Takımı pres yaptığında da doğru
+Dialogue: 0,0:04:23.42,0:04:26.61,TopR,,0,0,0,,yerde durup topu kesiyor ve hızlı hücuma çevirebiliyor.
+Dialogue: 0,0:04:31.36,0:04:33.11,Bot,,0,0,0,,Savunma katkısı gayet iyi ve bek
+Dialogue: 0,0:04:33.11,0:04:34.42,Bot,,0,0,0,,kovalamaktan kaçınmıyor.
+Dialogue: 0,0:04:34.42,0:04:36.27,Bot,,0,0,0,,Dimarco'yu özellikle Inter maçında
+Dialogue: 0,0:04:36.27,0:04:38.25,Bot,,0,0,0,,rahat, kolay kolay bırakmadı.
+Dialogue: 0,0:04:38.56,0:04:41.31,Bot,,0,0,0,,Fiziksel olarak ikili mücadelelerden kaçmayan bir oyuncu.
+Dialogue: 0,0:04:41.60,0:04:42.98,Bot,,0,0,0,,Kurnaz bir oyuncu ayrıca.
+Dialogue: 0,0:04:42.98,0:04:45.41,Bot,,0,0,0,,Takımı pres yaptığında kurnazlığıyla beraber
+Dialogue: 0,0:04:45.41,0:04:50.04,Bot,,0,0,0,,yerinde doğru pozisyon alarak top kesmesi ve bunun sonucunda pozisyona girmesi ya da
+Dialogue: 0,0:04:50.04,0:04:52.86,Bot,,0,0,0,,pozisyona sokması rakibi gerçekten zorluyor.
+Dialogue: 0,0:04:57.43,0:05:00.33,Bot,,0,0,0,,Her oyuncunun olduğu gibi onun da eksikleri var.
+Dialogue: 0,0:05:00.33,0:05:01.17,Bot,,0,0,0,,1. bölgeden 2.
+Dialogue: 0,0:05:01.17,0:05:03.40,Bot,,0,0,0,,bölgeye geçişlerde ya da özellikle 2.
+Dialogue: 0,0:05:03.40,0:05:03.70,Bot,,0,0,0,,ve 3.
+Dialogue: 0,0:05:03.70,0:05:05.82,Bot,,0,0,0,,bölgeye genişlerken sırtı dönük top
+Dialogue: 0,0:05:05.82,0:05:08.33,Bot,,0,0,0,,aldığında rahat top kaybedebiliyor.
+Dialogue: 0,0:05:08.46,0:05:09.81,Bot,,0,0,0,,Bu arada önemli olan şu:
+Dialogue: 0,0:05:09.81,0:05:12.45,Bot,,0,0,0,,bu yüzden takımına sıkıntı yaşattığı da oluyor.
+Dialogue: 0,0:05:12.45,0:05:15.14,Bot,,0,0,0,,Çünkü topu kaybettiği gibi rakip o topla beraber
+Dialogue: 0,0:05:15.14,0:05:18.07,Bot,,0,0,0,,alanı kat edip geçiş fırsatı yakalayabiliyor.
+Dialogue: 0,0:05:18.89,0:05:20.92,Bot,,0,0,0,,Bir de bazı zamanlarda o kilit
+Dialogue: 0,0:05:20.92,0:05:23.56,Bot,,0,0,0,,pası istediği yere ulaştıramıyor.
+Dialogue: 0,0:05:26.29,0:05:28.04,Bot,,0,0,0,,Şimdi bunları sahada görelim.
+Dialogue: 0,0:05:28.04,0:05:30.10,Bot,,0,0,0,,Ghedjemis için özellikle izlediğim
+Dialogue: 0,0:05:30.10,0:05:31.98,Bot,,0,0,0,,maçlardan biri Frosinone-Lecce.
+Dialogue: 0,0:05:31.98,0:05:34.52,Bot,,0,0,0,,Frosinone bu maçı 5-1 kazandı ve Ghedjemis
+Dialogue: 0,0:05:34.52,0:05:36.55,Bot,,0,0,0,,maçı bir asistle tamamladı.
+Dialogue: 0,0:05:39.70,0:05:42.25,Bot,,0,0,0,,Daha ilk dakikada sahneye çıkıyor Ghedjemis.
+Dialogue: 0,0:05:42.25,0:05:45.15,Bot,,0,0,0,,Raimondo'nun ortasına vuruyor, Falcone kurtarıyor.
+Dialogue: 0,0:05:45.15,0:05:47.23,Bot,,0,0,0,,Burada notumdaki ilk şeyi görüyoruz:
+Dialogue: 0,0:05:47.23,0:05:49.26,Bot,,0,0,0,,ceza sahasına koşularını, kendisini
+Dialogue: 0,0:05:49.26,0:05:51.46,Bot,,0,0,0,,kontrol eden rakip oyuncunun...
+Dialogue: 0,0:05:51.48,0:05:53.45,Bot,,0,0,0,,kadrajının, yani görüş alanının
+Dialogue: 0,0:05:53.45,0:05:55.55,Bot,,0,0,0,,dışında kalan bölgede başlatıyor.
+Dialogue: 0,0:05:55.55,0:05:58.86,Bot,,0,0,0,,Bu sayede rakibinden önce ceza sahasına girebiliyor.
+Dialogue: 0,0:05:58.86,0:06:02.82,Bot,,0,0,0,,Bu da oyuncunun kurnazlığını net bir şekilde gösteriyor.
+Dialogue: 0,0:06:06.35,0:06:08.14,Bot,,0,0,0,,Burada topu kanattan alıyor ve Lecce'nin
+Dialogue: 0,0:06:08.14,0:06:10.15,Bot,,0,0,0,,25 numaralı bekinin üzerine gidiyor.
+Dialogue: 0,0:06:14.84,0:06:17.06,Bot,,0,0,0,,Bu pozisyonda Ghedjemis kadrajda yok.
+Dialogue: 0,0:06:17.06,0:06:20.43,Bot,,0,0,0,,Ama rakibin kornerini kaleci aldığı gibi hemen fırlıyor.
+Dialogue: 0,0:06:20.43,0:06:23.54,Bot,,0,0,0,,Top daha havadayken o çoktan koşuya başlamış.
+Dialogue: 0,0:06:27.35,0:06:30.22,Bot,,0,0,0,,Yine kapılan topta yine savunma arkasına koşuyor.
+Dialogue: 0,0:06:30.22,0:06:32.79,Bot,,0,0,0,,Anında kaleci çıkıp topu taca atıyor.
+Dialogue: 0,0:06:36.48,0:06:38.87,Bot,,0,0,0,,Pozisyon 1'deki gibi rakip bekin görüş alanının
+Dialogue: 0,0:06:38.87,0:06:40.81,Bot,,0,0,0,,dışında ceza sahasına koşu başlatıyor.
+Dialogue: 0,0:06:40.81,0:06:43.76,Bot,,0,0,0,,Ve yine savunması zor bir pozisyona giriyor Farès.
+Dialogue: 0,0:06:47.27,0:06:49.79,Bot,,0,0,0,,Ve asıl an yine bire birdeki pozisyon.
+Dialogue: 0,0:06:49.79,0:06:52.72,Bot,,0,0,0,,İki oyuncunun baskısı altında hemen kafasını
+Dialogue: 0,0:06:52.72,0:06:55.18,Bot,,0,0,0,,kaldırıp boştaki Cichella'yı buluyor.
+Dialogue: 0,0:06:55.18,0:06:58.17,Bot,,0,0,0,,Cichella da ilk vuruşta ağları buluyor.
+Dialogue: 0,0:06:58.76,0:07:00.44,Bot,,0,0,0,,Bu pozisyon oyuncunun soğukkanlılığını
+Dialogue: 0,0:07:00.44,0:07:02.56,Bot,,0,0,0,,ve rahat adam geçebildiğini gösteriyor.
+Dialogue: 0,0:07:06.24,0:07:08.79,Bot,,0,0,0,,Peki, gelirse Beşiktaş'ta nerede oynar?
+Dialogue: 0,0:07:09.13,0:07:10.79,Bot,,0,0,0,,Benim muhtemel 11'im şöyle:
+Dialogue: 0,0:07:10.79,0:07:13.55,Bot,,0,0,0,,Kalede Nübel, sol bekte Ouattara, stoperlerde
+Dialogue: 0,0:07:13.55,0:07:19.55,Bot,,0,0,0,,Emirhan ve Djaló, sağ bekte Murillo, ön liberoda Salih Özcan, orta sahada Orkun ve Olaitan.
+Dialogue: 0,0:07:19.81,0:07:22.43,Bot,,0,0,0,,Sol kanatta Leandro Trossard, santrforda
+Dialogue: 0,0:07:22.43,0:07:28.14,Bot,,0,0,0,,Dušan Vlahović ve sağ kanatta ise yeni transfer edilmesi gündemde olan Farès Ghedjemis.
+Dialogue: 0,0:07:28.14,0:07:30.25,Bot,,0,0,0,,Bu kurguda Agbadou sakatlığından
+Dialogue: 0,0:07:30.25,0:07:32.16,Bot,,0,0,0,,ötürü denklemden çıktı.
+Dialogue: 0,0:07:32.22,0:07:33.37,Bot,,0,0,0,,Yedeklere bakarsak:
+Dialogue: 0,0:07:33.37,0:07:36.54,Bot,,0,0,0,,kalede Doğan, beklerde Rıdvan ve Taylan, stoperlerde
+Dialogue: 0,0:07:36.54,0:07:39.63,Bot,,0,0,0,,Ümit ve Yasin, orta sahada Miretti ve Ndidi.
+Dialogue: 0,0:07:39.77,0:07:42.19,Bot,,0,0,0,,Sol kanatta İlhan, sağ kanatta Černý,
+Dialogue: 0,0:07:42.19,0:07:45.08,Bot,,0,0,0,,gitmesi gündemde olan Rashica ve Poku.
+Dialogue: 0,0:07:45.33,0:07:48.15,Bot,,0,0,0,,Forvette ise Oh ve Semih.
+Dialogue: 0,0:07:55.41,0:07:56.61,TopR,,0,0,0,,Gelelim asıl soruya:
+Dialogue: 0,0:07:56.61,0:07:59.17,TopR,,0,0,0,,bu oyuncu 15-20 milyon euro eder mi?
+Dialogue: 0,0:07:59.66,0:08:02.52,TopR,,0,0,0,,Frosinone onu Ocak 2024'te Rouen'dan
+Dialogue: 0,0:08:02.52,0:08:05.15,TopR,,0,0,0,,sadece 300 bin euroya almış.
+Dialogue: 0,0:08:05.58,0:08:07.34,TopR,,0,0,0,,Haziran 2026'da Transfermarkt
+Dialogue: 0,0:08:07.34,0:08:09.32,TopR,,0,0,0,,değeri 7,5 milyon euroydu.
+Dialogue: 0,0:08:09.65,0:08:11.55,TopR,,0,0,0,,Frosinone ise 15 ile 20 milyon
+Dialogue: 0,0:08:11.55,0:08:13.58,TopR,,0,0,0,,euro arasında bir rakam istiyor.
+Dialogue: 0,0:08:13.58,0:08:15.55,TopR,,0,0,0,,Bu arada Celtic'in 6 milyonluk,
+Dialogue: 0,0:08:15.55,0:08:19.50,TopR,,0,0,0,,Wolves ve Norwich'in 9 milyonluk teklifleri reddedilmiş.
+Dialogue: 0,0:08:19.85,0:08:22.91,TopR,,0,0,0,,Yani Frosinone satışa acele etmiyor.
+Dialogue: 0,0:08:25.80,0:08:26.89,Bot,,0,0,0,,Benim son yorumum:
+Dialogue: 0,0:08:26.89,0:08:30.65,Bot,,0,0,0,,eğer gerçekten 15-20 milyon seviyesinde bir ödeme yapılacaksa,
+Dialogue: 0,0:08:30.65,0:08:34.14,Bot,,0,0,0,,bonservis bu kalitede bir oyuncu için pahalı kalır.
+Dialogue: 0,0:08:34.71,0:08:37.09,Bot,,0,0,0,,Ve beklentilerin altında kalabilme ihtimali var.
+Dialogue: 0,0:08:37.09,0:08:38.92,Bot,,0,0,0,,Çünkü burası büyük bir camia.
+Dialogue: 0,0:08:39.19,0:08:42.22,Bot,,0,0,0,,Ve oyuncunun büyük bir camiada oynamışlığı yok.
+Dialogue: 0,0:08:42.63,0:08:43.53,Bot,,0,0,0,,Ancak benim görüşüm:
+Dialogue: 0,0:08:43.53,0:08:45.73,Bot,,0,0,0,,pozisyonları daha iyi değerlendirebilen,
+Dialogue: 0,0:08:46.10,0:08:49.42,Bot,,0,0,0,,daha kaba tabirle akıllı top kullanabilen ve pozisyonlarda
+Dialogue: 0,0:08:49.42,0:08:55.30,Bot,,0,0,0,,maksimum seviyede katkı sağlayabilmesi gerekiyor ki ancak Beşiktaş seviyesinde bir oyuncu olsun.
+Dialogue: 0,0:08:55.96,0:08:57.34,Bot,,0,0,0,,Peki sen ne düşünüyorsun?
+Dialogue: 0,0:08:57.79,0:09:01.02,Bot,,0,0,0,,Ghedjemis Beşiktaş'a gelse bu paraya değer mi?
+Dialogue: 0,0:09:01.25,0:09:02.42,Bot,,0,0,0,,Yorumlarda buluşalım.
+Dialogue: 0,0:09:06.98,0:09:08.42,Bot,,0,0,0,,Diğer pozisyonlar için muhtemel
+Dialogue: 0,0:09:08.42,0:09:10.62,Bot,,0,0,0,,transferler ise ayrı videoların konusu.
+Dialogue: 0,0:09:11.23,0:09:13.16,Bot,,0,0,0,,İsimler ciddileştikçe stoper ve orta
+Dialogue: 0,0:09:13.16,0:09:15.22,Bot,,0,0,0,,saha için de analizler gelecek.
+Dialogue: 0,0:09:18.45,0:09:21.42,Bot,,0,0,0,,Sonuna kadar izlediğiniz için çok teşekkür ederim.
+Dialogue: 0,0:09:21.42,0:09:23.68,Bot,,0,0,0,,Bir sonraki videolarda görüşmek üzere.
+Dialogue: 0,0:09:23.68,0:09:24.16,Bot,,0,0,0,,Bay bay!

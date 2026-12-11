@@ -1,0 +1,7 @@
+assets/katmanlar/
+.env
+veri_cache/
+cikti/
+modeller/
+__pycache__/
+*.pyc
