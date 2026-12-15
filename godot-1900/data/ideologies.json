@@ -1,0 +1,22 @@
+{
+	"democracy": {
+		"name": "Demokrasi",
+		"description": "Açık ticaret ve özgür bilim. Savaş uzadıkça halk memnuniyetsizleşir.",
+		"modifiers": { "trade": 1.25, "science": 1.25, "war_stability": 0.85 }
+	},
+	"authoritarian": {
+		"name": "Otoriter",
+		"description": "Sert disiplin: güçlü ordu ve hızlı inşaat, ancak zayıf diplomasi.",
+		"modifiers": { "military_production": 1.25, "construction": 1.25, "diplomacy": 0.8 }
+	},
+	"socialist": {
+		"name": "Sosyalist",
+		"description": "Planlı ekonomi: tarım ve sanayi güçlü, ticaret geliri zayıf.",
+		"modifiers": { "agriculture": 1.3, "industry": 1.3, "trade_income": 0.8 }
+	},
+	"technocrat": {
+		"name": "Teknokrat",
+		"description": "Bilim odaklı yönetim: bilim üretimi çok yüksek, birimler daha pahalı.",
+		"modifiers": { "science": 1.4, "unit_cost": 1.2 }
+	}
+}
