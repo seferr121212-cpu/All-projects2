@@ -1,67 +1,106 @@
 {
-	"infantry": {
-		"name": "Piyade",
-		"attack": 10,
-		"defense": 12,
-		"speed": 1.0,
-		"cost": {
-			"manpower": 8,
-			"industry": 12,
-			"gold": 8
-		},
-		"months": 2,
-		"requires_tech": ""
-	},
-	"cavalry": {
-		"name": "Süvari",
-		"attack": 14,
-		"defense": 8,
-		"speed": 1.8,
-		"cost": {
-			"manpower": 8,
-			"industry": 18,
-			"gold": 15
-		},
-		"months": 3,
-		"requires_tech": "cavalry_tactics"
-	},
-	"tank": {
-		"name": "Tank",
-		"attack": 38,
-		"defense": 30,
-		"speed": 1.5,
-		"cost": {
-			"manpower": 10,
-			"industry": 55,
-			"gold": 40
-		},
-		"months": 4,
-		"requires_tech": "internal_combustion"
-	},
-	"aircraft": {
-		"name": "Savaş Uçağı",
-		"attack": 60,
-		"defense": 18,
-		"speed": 3.0,
-		"cost": {
-			"manpower": 8,
-			"industry": 80,
-			"gold": 70
-		},
-		"months": 4,
-		"requires_tech": "aviation"
-	},
-	"drone": {
-		"name": "İHA",
-		"attack": 110,
-		"defense": 12,
-		"speed": 3.5,
-		"cost": {
-			"manpower": 5,
-			"industry": 90,
-			"gold": 110
-		},
-		"months": 3,
-		"requires_tech": "drones"
-	}
+ "infantry": {
+  "name": "Piyade",
+  "attack": 10,
+  "defense": 12,
+  "speed": 1.0,
+  "cost": {
+   "manpower": 8,
+   "industry": 12,
+   "gold": 8
+  },
+  "months": 2,
+  "requires_tech": ""
+ },
+ "cavalry": {
+  "name": "Süvari",
+  "attack": 14,
+  "defense": 8,
+  "speed": 1.8,
+  "cost": {
+   "manpower": 8,
+   "industry": 18,
+   "gold": 15
+  },
+  "months": 3,
+  "requires_tech": "cavalry_tactics"
+ },
+ "tank": {
+  "name": "Tank",
+  "attack": 38,
+  "defense": 30,
+  "speed": 1.5,
+  "cost": {
+   "manpower": 10,
+   "industry": 55,
+   "gold": 40
+  },
+  "months": 4,
+  "requires_tech": "internal_combustion"
+ },
+ "aircraft": {
+  "name": "Savaş Uçağı",
+  "attack": 60,
+  "defense": 18,
+  "speed": 3.0,
+  "cost": {
+   "manpower": 8,
+   "industry": 80,
+   "gold": 70
+  },
+  "months": 4,
+  "requires_tech": "aviation"
+ },
+ "drone": {
+  "name": "İHA",
+  "attack": 110,
+  "defense": 12,
+  "speed": 3.5,
+  "cost": {
+   "manpower": 5,
+   "industry": 90,
+   "gold": 110
+  },
+  "months": 3,
+  "requires_tech": "drones"
+ },
+ "artillery": {
+  "name": "Topçu",
+  "attack": 26,
+  "defense": 10,
+  "speed": 0.8,
+  "cost": {
+   "manpower": 8,
+   "industry": 26,
+   "gold": 20
+  },
+  "months": 3,
+  "requires_tech": "artillery_corps"
+ },
+ "mech": {
+  "name": "Mekanize Piyade",
+  "attack": 22,
+  "defense": 24,
+  "speed": 1.4,
+  "cost": {
+   "manpower": 9,
+   "industry": 38,
+   "gold": 28
+  },
+  "months": 3,
+  "requires_tech": "mass_production"
+ },
+ "missile": {
+  "name": "Füze Bataryası",
+  "attack": 85,
+  "defense": 14,
+  "speed": 2.0,
+  "cost": {
+   "manpower": 6,
+   "industry": 85,
+   "gold": 80
+  },
+  "months": 4,
+  "requires_tech": "rocketry"
+ }
 }

@@ -1,7 +1,7 @@
 extends Node
 ## 9 yapay zeka devletinin aylık kararları: inşaat, araştırma, eğitim, diplomasi ve savaş.
 
-const PEACE_YEARS: int = 8           # Oyunun ilk yıllarında saldırı yok
+const PEACE_YEARS: int = 12          # Oyunun ilk yıllarında saldırı yok
 const DIPLOMACY_PERIOD: int = 3      # Kaç ayda bir diplomasi kararı
 
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -31,7 +31,7 @@ func aggression(f: int) -> float:
 	var base: float = float(GameManager.get_ideology(DiplomacyManager.get_ideology(f)).get("aggression", 0.5))
 	var diff_mult: float = [0.6, 1.0, 1.3, 1.6][GameManager.difficulty]
 	# Büyük devletler daha az saldırganlaşır (kartopu etkisini sınırlar).
-	var size_damp: float = 3.0 / maxf(3.0, float(EconomyManager.cities_of(f).size()) * 1.5)
+	var size_damp: float = maxf(0.04, pow(0.5, float(EconomyManager.cities_of(f).size() - 1)))
 	return base * diff_mult * size_damp * EventManager.mult("aggression_mult", f)
 
 
@@ -68,6 +68,8 @@ func _building_score(bid: String, c: Dictionary, rates: Dictionary, aggr: float,
 			return (0.3 + aggr * 1.8) * (1.0 if have == 0 else (0.35 if have < 2 else 0.1))
 		"university":
 			return (0.7 + (0.9 if ideo == "technocrat" else 0.0)) / (1.0 + have * 0.4)
+		"harbor", "bank", "hospital":
+			return 0.9 / (1.0 + have * 0.6)
 		"factory", "market":
 			return 1.1 / (1.0 + have * 0.3)
 		_:
@@ -118,7 +120,7 @@ func _military(f: int) -> void:
 			var best_dist: float = INF
 			for tid: int in EconomyManager.cities_of(enemy):
 				var d: float = src["pos"].distance_to(EconomyManager.cities[tid]["pos"])
-				if d < best_dist and my_power >= MilitaryManager.city_defense(tid) * 1.4:
+				if d < best_dist and my_power >= MilitaryManager.city_defense(tid) * 1.8:
 					best_dist = d
 					best_target = tid
 			if best_target >= 0:
@@ -159,7 +161,7 @@ func _diplomacy(f: int, year: int) -> void:
 	# Saldırı kararı
 	if year < int(GameManager.START_YEAR) + PEACE_YEARS or DiplomacyManager.is_at_war_any(f):
 		return
-	if _rng.randf() > aggression(f) * 0.06:
+	if _rng.randf() > aggression(f) * 0.04:
 		return
 	var my_power: float = MilitaryManager.faction_power(f)
 	var my_city: int = DiplomacyManager.main_city(f)
@@ -170,7 +172,9 @@ func _diplomacy(f: int, year: int) -> void:
 			continue
 		var their: float = MilitaryManager.faction_power(o)
 		var dist: float = EconomyManager.cities[my_city]["pos"].distance_to(EconomyManager.cities[DiplomacyManager.main_city(o)]["pos"])
-		if my_power < their * 1.5:
+		# Koalisyon: 4+ şehirli devlete karşı herkes daha cesur olur.
+		var ratio_needed: float = 1.2 if EconomyManager.cities_of(o).size() >= 4 else 2.0
+		if my_power < their * ratio_needed:
 			continue
 		var score: float = my_power / maxf(1.0, their) - dist / 3000.0 - DiplomacyManager.get_relation(f, o) / 100.0
 		if score > best_score:

@@ -17,3 +17,8 @@ Fazlar 1–5 oynanabilir prototip (görsel cila henüz yapılmadı).
 - **Şehir/birim sprite'ları:** `assets/sprites/` altındaki izometrik PNG'ler `tools/Bake.tscn` ile (3D → 2:1 izometrik) önceden üretilir:
   `xvfb-run -a godot --path . --rendering-driver opengl3 res://tools/Bake.tscn`
 - **Lisans:** `assets/textures` dokuları [Poly Haven](https://polyhaven.com) kaynaklıdır, CC0. Büyük 3D modeller (`assets/models/`) depoya dahil değildir.
+
+## Ses ve içerik
+- `autoloads/AudioManager.gd`: ses dosyası kullanmadan kodla üretilen efektler ve çağa göre değişen döngüsel müzik. **M** tuşu sesi kapatır/açar.
+- Yeni birimler: Topçu, Mekanize Piyade, Füze Bataryası. Yeni binalar: Liman, Banka, Hastane, Silah Fabrikası. Yeni teknoloji: Topçu Birlikleri.
+- Denge: barış süresi 12 yıl, büyük devletlerin saldırganlığı üstel olarak azalır, 4+ şehirli devlete karşı koalisyon eşiği düşer.

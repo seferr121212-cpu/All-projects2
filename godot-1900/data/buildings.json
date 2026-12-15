@@ -1,146 +1,201 @@
 {
-	"farm": {
-		"name": "Tarla",
-		"description": "+2 Gıda, nüfus kapasitesini artırır",
-		"cost": {
-			"industry": 30,
-			"gold": 20
-		},
-		"months": 3,
-		"effects": {
-			"food": 2.0
-		},
-		"requires_tech": ""
-	},
-	"factory": {
-		"name": "Fabrika",
-		"description": "+3 Sanayi",
-		"cost": {
-			"industry": 60,
-			"gold": 40
-		},
-		"months": 4,
-		"effects": {
-			"industry": 3.0
-		},
-		"requires_tech": ""
-	},
-	"university": {
-		"name": "Üniversite",
-		"description": "+2 Bilim",
-		"cost": {
-			"industry": 60,
-			"gold": 80
-		},
-		"months": 5,
-		"effects": {
-			"science": 2.0
-		},
-		"requires_tech": ""
-	},
-	"barracks": {
-		"name": "Kışla",
-		"description": "Asker eğitimi, +1 işgücü yenilenmesi, savunma",
-		"cost": {
-			"industry": 50,
-			"gold": 30
-		},
-		"months": 3,
-		"effects": {
-			"manpower": 1.0
-		},
-		"requires_tech": ""
-	},
-	"market": {
-		"name": "Pazar",
-		"description": "+3 Altın",
-		"cost": {
-			"industry": 40,
-			"gold": 60
-		},
-		"months": 3,
-		"effects": {
-			"gold": 3.0
-		},
-		"requires_tech": ""
-	},
-	"mega_factory": {
-		"name": "Büyük Fabrika",
-		"description": "+8 Sanayi",
-		"cost": {
-			"industry": 200,
-			"gold": 200
-		},
-		"months": 8,
-		"effects": {
-			"industry": 8.0
-		},
-		"requires_tech": "mass_production"
-	},
-	"power_plant": {
-		"name": "Nükleer Santral",
-		"description": "+10 Sanayi",
-		"cost": {
-			"industry": 300,
-			"gold": 300
-		},
-		"months": 10,
-		"effects": {
-			"industry": 10.0
-		},
-		"requires_tech": "nuclear_physics"
-	},
-	"research_lab": {
-		"name": "Araştırma Lab.",
-		"description": "+6 Bilim",
-		"cost": {
-			"industry": 250,
-			"gold": 300
-		},
-		"months": 8,
-		"effects": {
-			"science": 6.0
-		},
-		"requires_tech": "electronics"
-	},
-	"data_center": {
-		"name": "Veri Merkezi",
-		"description": "+8 Bilim",
-		"cost": {
-			"industry": 350,
-			"gold": 400
-		},
-		"months": 8,
-		"effects": {
-			"science": 8.0
-		},
-		"requires_tech": "internet"
-	},
-	"solar_farm": {
-		"name": "Güneş Çiftliği",
-		"description": "+5 Sanayi, +2 Altın",
-		"cost": {
-			"industry": 300,
-			"gold": 300
-		},
-		"months": 8,
-		"effects": {
-			"industry": 5.0,
-			"gold": 2.0
-		},
-		"requires_tech": "renewable_energy"
-	},
-	"finance_center": {
-		"name": "Finans Merkezi",
-		"description": "+10 Altın",
-		"cost": {
-			"industry": 400,
-			"gold": 500
-		},
-		"months": 9,
-		"effects": {
-			"gold": 10.0
-		},
-		"requires_tech": "ai_economy"
-	}
+ "farm": {
+  "name": "Tarla",
+  "description": "+2 Gıda, nüfus kapasitesini artırır",
+  "cost": {
+   "industry": 30,
+   "gold": 20
+  },
+  "months": 3,
+  "effects": {
+   "food": 2.0
+  },
+  "requires_tech": ""
+ },
+ "factory": {
+  "name": "Fabrika",
+  "description": "+3 Sanayi",
+  "cost": {
+   "industry": 60,
+   "gold": 40
+  },
+  "months": 4,
+  "effects": {
+   "industry": 3.0
+  },
+  "requires_tech": ""
+ },
+ "university": {
+  "name": "Üniversite",
+  "description": "+2 Bilim",
+  "cost": {
+   "industry": 60,
+   "gold": 80
+  },
+  "months": 5,
+  "effects": {
+   "science": 2.0
+  },
+  "requires_tech": ""
+ },
+ "barracks": {
+  "name": "Kışla",
+  "description": "Asker eğitimi, +1 işgücü yenilenmesi, savunma",
+  "cost": {
+   "industry": 50,
+   "gold": 30
+  },
+  "months": 3,
+  "effects": {
+   "manpower": 1.0
+  },
+  "requires_tech": ""
+ },
+ "market": {
+  "name": "Pazar",
+  "description": "+3 Altın",
+  "cost": {
+   "industry": 40,
+   "gold": 60
+  },
+  "months": 3,
+  "effects": {
+   "gold": 3.0
+  },
+  "requires_tech": ""
+ },
+ "mega_factory": {
+  "name": "Büyük Fabrika",
+  "description": "+8 Sanayi",
+  "cost": {
+   "industry": 200,
+   "gold": 200
+  },
+  "months": 8,
+  "effects": {
+   "industry": 8.0
+  },
+  "requires_tech": "mass_production"
+ },
+ "power_plant": {
+  "name": "Nükleer Santral",
+  "description": "+10 Sanayi",
+  "cost": {
+   "industry": 300,
+   "gold": 300
+  },
+  "months": 10,
+  "effects": {
+   "industry": 10.0
+  },
+  "requires_tech": "nuclear_physics"
+ },
+ "research_lab": {
+  "name": "Araştırma Lab.",
+  "description": "+6 Bilim",
+  "cost": {
+   "industry": 250,
+   "gold": 300
+  },
+  "months": 8,
+  "effects": {
+   "science": 6.0
+  },
+  "requires_tech": "electronics"
+ },
+ "data_center": {
+  "name": "Veri Merkezi",
+  "description": "+8 Bilim",
+  "cost": {
+   "industry": 350,
+   "gold": 400
+  },
+  "months": 8,
+  "effects": {
+   "science": 8.0
+  },
+  "requires_tech": "internet"
+ },
+ "solar_farm": {
+  "name": "Güneş Çiftliği",
+  "description": "+5 Sanayi, +2 Altın",
+  "cost": {
+   "industry": 300,
+   "gold": 300
+  },
+  "months": 8,
+  "effects": {
+   "industry": 5.0,
+   "gold": 2.0
+  },
+  "requires_tech": "renewable_energy"
+ },
+ "finance_center": {
+  "name": "Finans Merkezi",
+  "description": "+10 Altın",
+  "cost": {
+   "industry": 400,
+   "gold": 500
+  },
+  "months": 9,
+  "effects": {
+   "gold": 10.0
+  },
+  "requires_tech": "ai_economy"
+ },
+ "harbor": {
+  "name": "Liman",
+  "description": "+1 Gıda, +2 Altın",
+  "cost": {
+   "industry": 35,
+   "gold": 40
+  },
+  "months": 3,
+  "effects": {
+   "food": 1.0,
+   "gold": 2.0
+  },
+  "requires_tech": ""
+ },
+ "bank": {
+  "name": "Banka",
+  "description": "+5 Altın",
+  "cost": {
+   "industry": 90,
+   "gold": 150
+  },
+  "months": 5,
+  "effects": {
+   "gold": 5.0
+  },
+  "requires_tech": "railways"
+ },
+ "hospital": {
+  "name": "Hastane",
+  "description": "+1.5 İşgücü, +1 Gıda",
+  "cost": {
+   "industry": 120,
+   "gold": 140
+  },
+  "months": 6,
+  "effects": {
+   "manpower": 1.5,
+   "food": 1.0
+  },
+  "requires_tech": "radio"
+ },
+ "arms_factory": {
+  "name": "Silah Fabrikası",
+  "description": "+5 Sanayi, +1 İşgücü",
+  "cost": {
+   "industry": 160,
+   "gold": 140
+  },
+  "months": 6,
+  "effects": {
+   "industry": 5.0,
+   "manpower": 1.0
+  },
+  "requires_tech": "internal_combustion"
+ }
 }

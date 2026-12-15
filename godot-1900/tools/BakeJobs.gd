@@ -318,6 +318,75 @@ static func armor_column() -> Node3D:
 	return n
 
 
+static func artillery_piece(pos: Vector3, rot: float) -> Node3D:
+	var n: Node3D = Node3D.new()
+	n.position = pos
+	n.rotation_degrees.y = rot
+	var paint: StandardMaterial3D = flat(Color(0.30, 0.30, 0.20), 0.7, 0.2)
+	var dark: StandardMaterial3D = flat(Color(0.08, 0.08, 0.08), 0.9)
+	n.add_child(box(Vector3(2.4, 0.5, 1.6), Vector3(0, 0.8, 0), paint))
+	n.add_child(box(Vector3(0.5, 1.4, 1.6), Vector3(0, 0.9, 0), paint))
+	for z: float in [-1.0, 1.0]:
+		n.add_child(mesh(_cyl_mesh(0.7, 0.3), Vector3(0, 0.7, z), dark, Vector3(90, 0, 0)))
+	n.add_child(mesh(_cyl_mesh(0.16, 4.0), Vector3(1.9, 1.9, 0), paint, Vector3(0, 0, 70)))
+	n.add_child(box(Vector3(2.2, 0.15, 0.3), Vector3(-1.6, 0.4, 0), dark))
+	return n
+
+
+static func artillery_battery() -> Node3D:
+	var n: Node3D = Node3D.new()
+	n.add_child(artillery_piece(Vector3(-1.5, 0, -1.8), 0))
+	n.add_child(artillery_piece(Vector3(1.3, 0, 1.8), 0))
+	n.rotation_degrees.y = -20
+	return n
+
+
+static func apc(pos: Vector3) -> Node3D:
+	var n: Node3D = Node3D.new()
+	n.position = pos
+	var paint: StandardMaterial3D = flat(Color(0.22, 0.27, 0.17), 0.6, 0.25)
+	var dark: StandardMaterial3D = flat(Color(0.07, 0.07, 0.07), 0.9)
+	n.add_child(box(Vector3(4.4, 1.5, 2.2), Vector3(0, 1.0, 0), paint))
+	n.add_child(box(Vector3(2.2, 0.7, 2.0), Vector3(-0.4, 2.1, 0), paint))
+	for x: float in [-1.5, -0.5, 0.5, 1.5]:
+		for z: float in [-1.15, 1.15]:
+			n.add_child(mesh(_cyl_mesh(0.5, 0.35), Vector3(x, 0.5, z), dark, Vector3(90, 0, 0)))
+	n.add_child(mesh(_cyl_mesh(0.07, 1.6), Vector3(0.9, 2.6, 0), dark, Vector3(0, 0, 90)))
+	return n
+
+
+static func mech_column() -> Node3D:
+	var n: Node3D = Node3D.new()
+	n.add_child(apc(Vector3(-1.5, 0, -1.8)))
+	n.add_child(apc(Vector3(1.3, 0, 1.8)))
+	n.rotation_degrees.y = -20
+	return n
+
+
+static func missile_truck() -> Node3D:
+	var n: Node3D = Node3D.new()
+	var paint: StandardMaterial3D = flat(Color(0.22, 0.27, 0.17), 0.6, 0.25)
+	var white: StandardMaterial3D = flat(Color(0.88, 0.88, 0.85), 0.5, 0.1)
+	var dark: StandardMaterial3D = flat(Color(0.07, 0.07, 0.07), 0.9)
+	n.add_child(box(Vector3(6.0, 0.7, 2.2), Vector3(0, 0.9, 0), paint))
+	n.add_child(box(Vector3(1.6, 1.3, 2.2), Vector3(-2.3, 1.8, 0), paint))
+	for x: float in [-2.2, -0.4, 1.4, 2.6]:
+		for z: float in [-1.15, 1.15]:
+			n.add_child(mesh(_cyl_mesh(0.5, 0.35), Vector3(x, 0.5, z), dark, Vector3(90, 0, 0)))
+	var rocket: Node3D = Node3D.new()
+	rocket.position = Vector3(0.6, 1.4, 0)
+	rocket.rotation_degrees.z = 38
+	rocket.add_child(mesh(_cyl_mesh(0.38, 5.0), Vector3(0, 2.0, 0), white))
+	var cone: CylinderMesh = CylinderMesh.new()
+	cone.top_radius = 0.0
+	cone.bottom_radius = 0.38
+	cone.height = 1.0
+	rocket.add_child(mesh(cone, Vector3(0, 4.9, 0), paint))
+	n.add_child(rocket)
+	n.rotation_degrees.y = -20
+	return n
+
+
 static func aircraft() -> Node3D:
 	var n: Node3D = Node3D.new()
 	var skin: StandardMaterial3D = flat(Color(0.32, 0.36, 0.42), 0.4, 0.5)
@@ -405,6 +474,9 @@ static func all() -> Array:
 		["unit_cavalry", BakeJobs.cavalry_troop, Vector3(0, 1.6, 0), 7.5],
 		["unit_tank", BakeJobs.armor_column, Vector3(0, 1.0, 0), 9.0],
 		["unit_aircraft", BakeJobs.aircraft, Vector3(0, 2.6, 0), 8.0],
+		["unit_artillery", BakeJobs.artillery_battery, Vector3(0, 1.0, 0), 9.0],
+		["unit_mech", BakeJobs.mech_column, Vector3(0, 1.0, 0), 9.0],
+		["unit_missile", BakeJobs.missile_truck, Vector3(0, 2.0, 0), 9.0],
 		["unit_drone", BakeJobs.drone, Vector3(0, 3.0, 0), 4.2],
 	]
 	for u: Array in units:

@@ -18,6 +18,7 @@ DiplomacyManager="*res://autoloads/DiplomacyManager.gd"
 MilitaryManager="*res://autoloads/MilitaryManager.gd"
 AIController="*res://autoloads/AIController.gd"
 VictoryManager="*res://autoloads/VictoryManager.gd"
+AudioManager="*res://autoloads/AudioManager.gd"
 
 [gui]
 

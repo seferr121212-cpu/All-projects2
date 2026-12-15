@@ -2,9 +2,9 @@ class_name ArmyMarker
 extends Node2D
 ## Haritada hareket eden ordu: en güçlü birim türünün sprite'ı, bayrak, asker sayısı, hedefe kesikli yol.
 
-const UNIT_PRIORITY: Array[String] = ["aircraft", "tank", "drone", "cavalry", "infantry"]
+const UNIT_PRIORITY: Array[String] = ["drone", "aircraft", "missile", "tank", "mech", "artillery", "cavalry", "infantry"]
 ## Birim sprite'ının ayak noktası (px, sprite merkezinden aşağı).
-const FOOT: Dictionary = { "infantry": 41.0, "cavalry": 41.0, "tank": 22.0, "aircraft": 63.0, "drone": 138.0 }
+const FOOT: Dictionary = { "infantry": 41.0, "cavalry": 41.0, "tank": 22.0, "artillery": 22.0, "mech": 22.0, "missile": 43.0, "aircraft": 63.0, "drone": 138.0 }
 const UNIT_SCALE: float = 0.5
 
 var army_id: int = -1

@@ -1,279 +1,303 @@
 {
-	"eras": [
-		{
-			"id": "industrial",
-			"name": "Sanayi Çağı",
-			"start_year": 1900,
-			"techs": [
-				{
-					"id": "steam_power",
-					"name": "Buhar Gücü",
-					"cost": 100,
-					"requires": [],
-					"effects": {
-						"industry_mult": 0.15
-					},
-					"unlock_buildings": [],
-					"unlock_units": [],
-					"description": "+%15 Sanayi"
-				},
-				{
-					"id": "railways",
-					"name": "Demiryolları",
-					"cost": 150,
-					"requires": [
-						"steam_power"
-					],
-					"effects": {
-						"gold_mult": 0.1
-					},
-					"unlock_buildings": [],
-					"unlock_units": [],
-					"description": "Ticaret rotaları kurulabilir, +%10 ticaret geliri"
-				},
-				{
-					"id": "cavalry_tactics",
-					"name": "Süvari Taktikleri",
-					"cost": 120,
-					"requires": [],
-					"effects": {},
-					"unlock_buildings": [],
-					"unlock_units": [
-						"cavalry"
-					],
-					"description": "Süvari birliği"
-				},
-				{
-					"id": "mechanized_farming",
-					"name": "Mekanize Tarım",
-					"cost": 160,
-					"requires": [
-						"steam_power"
-					],
-					"effects": {
-						"food_mult": 0.25
-					},
-					"unlock_buildings": [],
-					"unlock_units": [],
-					"description": "+%25 Gıda"
-				}
-			]
-		},
-		{
-			"id": "world_wars",
-			"name": "Dünya Savaşları Çağı",
-			"start_year": 1925,
-			"techs": [
-				{
-					"id": "internal_combustion",
-					"name": "İçten Yanmalı Motor",
-					"cost": 300,
-					"requires": [
-						"railways"
-					],
-					"effects": {
-						"industry_mult": 0.15
-					},
-					"unlock_buildings": [],
-					"unlock_units": [
-						"tank"
-					],
-					"description": "Tank, +%15 Sanayi"
-				},
-				{
-					"id": "aviation",
-					"name": "Havacılık",
-					"cost": 350,
-					"requires": [
-						"internal_combustion"
-					],
-					"effects": {},
-					"unlock_buildings": [],
-					"unlock_units": [
-						"aircraft"
-					],
-					"description": "Savaş uçağı"
-				},
-				{
-					"id": "radio",
-					"name": "Telsiz ve Radyo",
-					"cost": 250,
-					"requires": [
-						"railways"
-					],
-					"effects": {
-						"science_mult": 0.1,
-						"defense_mult": 0.1
-					},
-					"unlock_buildings": [],
-					"unlock_units": [],
-					"description": "+%10 Bilim, +%10 Savunma"
-				},
-				{
-					"id": "mass_production",
-					"name": "Seri Üretim",
-					"cost": 400,
-					"requires": [
-						"internal_combustion"
-					],
-					"effects": {
-						"industry_mult": 0.2
-					},
-					"unlock_buildings": [
-						"mega_factory"
-					],
-					"unlock_units": [],
-					"description": "Büyük Fabrika, +%20 Sanayi"
-				}
-			]
-		},
-		{
-			"id": "cold_war",
-			"name": "Soğuk Savaş Çağı",
-			"start_year": 1955,
-			"techs": [
-				{
-					"id": "nuclear_physics",
-					"name": "Nükleer Fizik",
-					"cost": 700,
-					"requires": [
-						"aviation"
-					],
-					"effects": {
-						"science_mult": 0.1
-					},
-					"unlock_buildings": [
-						"power_plant"
-					],
-					"unlock_units": [],
-					"description": "Nükleer Santral (petrol krizine bağışıklık)"
-				},
-				{
-					"id": "electronics",
-					"name": "Elektronik",
-					"cost": 600,
-					"requires": [
-						"radio"
-					],
-					"effects": {
-						"science_mult": 0.15
-					},
-					"unlock_buildings": [
-						"research_lab"
-					],
-					"unlock_units": [],
-					"description": "Araştırma Laboratuvarı, +%15 Bilim"
-				},
-				{
-					"id": "espionage",
-					"name": "İstihbarat Ağları",
-					"cost": 650,
-					"requires": [
-						"radio"
-					],
-					"effects": {},
-					"unlock_buildings": [],
-					"unlock_units": [],
-					"description": "Casusluk operasyonları (Diplomasi paneli)"
-				},
-				{
-					"id": "rocketry",
-					"name": "Roketçilik",
-					"cost": 800,
-					"requires": [
-						"nuclear_physics"
-					],
-					"effects": {
-						"attack_mult": 0.1
-					},
-					"unlock_buildings": [],
-					"unlock_units": [],
-					"description": "+%10 Saldırı gücü"
-				}
-			]
-		},
-		{
-			"id": "digital",
-			"name": "Dijital Çağ",
-			"start_year": 1995,
-			"techs": [
-				{
-					"id": "internet",
-					"name": "İnternet",
-					"cost": 1200,
-					"requires": [
-						"electronics"
-					],
-					"effects": {
-						"science_mult": 0.2
-					},
-					"unlock_buildings": [
-						"data_center"
-					],
-					"unlock_units": [],
-					"description": "Veri Merkezi, +%20 Bilim"
-				},
-				{
-					"id": "drones",
-					"name": "İHA Teknolojisi",
-					"cost": 1400,
-					"requires": [
-						"rocketry",
-						"internet"
-					],
-					"effects": {},
-					"unlock_buildings": [],
-					"unlock_units": [
-						"drone"
-					],
-					"description": "İHA birimi"
-				},
-				{
-					"id": "renewable_energy",
-					"name": "Yenilenebilir Enerji",
-					"cost": 1300,
-					"requires": [
-						"electronics"
-					],
-					"effects": {},
-					"unlock_buildings": [
-						"solar_farm"
-					],
-					"unlock_units": [],
-					"description": "Güneş Çiftliği (petrol krizine bağışıklık)"
-				},
-				{
-					"id": "ai_economy",
-					"name": "Dijital Ekonomi",
-					"cost": 1600,
-					"requires": [
-						"internet"
-					],
-					"effects": {
-						"gold_mult": 0.25
-					},
-					"unlock_buildings": [
-						"finance_center"
-					],
-					"unlock_units": [],
-					"description": "Finans Merkezi, +%25 ticaret geliri"
-				},
-				{
-					"id": "fusion_project",
-					"name": "Uzay / Füzyon Projesi",
-					"cost": 5000,
-					"requires": [
-						"drones",
-						"renewable_energy",
-						"ai_economy"
-					],
-					"effects": {},
-					"unlock_buildings": [],
-					"unlock_units": [],
-					"description": "BİLİMSEL ZAFER: projeyi tamamla!",
-					"victory": true
-				}
-			]
-		}
-	]
+ "eras": [
+  {
+   "id": "industrial",
+   "name": "Sanayi Çağı",
+   "start_year": 1900,
+   "techs": [
+    {
+     "id": "steam_power",
+     "name": "Buhar Gücü",
+     "cost": 100,
+     "requires": [],
+     "effects": {
+      "industry_mult": 0.15
+     },
+     "unlock_buildings": [],
+     "unlock_units": [],
+     "description": "+%15 Sanayi"
+    },
+    {
+     "id": "railways",
+     "name": "Demiryolları",
+     "cost": 150,
+     "requires": [
+      "steam_power"
+     ],
+     "effects": {
+      "gold_mult": 0.1
+     },
+     "unlock_buildings": [
+      "bank"
+     ],
+     "unlock_units": [],
+     "description": "Ticaret rotaları kurulabilir, +%10 ticaret geliri"
+    },
+    {
+     "id": "cavalry_tactics",
+     "name": "Süvari Taktikleri",
+     "cost": 120,
+     "requires": [],
+     "effects": {},
+     "unlock_buildings": [],
+     "unlock_units": [
+      "cavalry"
+     ],
+     "description": "Süvari birliği"
+    },
+    {
+     "id": "mechanized_farming",
+     "name": "Mekanize Tarım",
+     "cost": 160,
+     "requires": [
+      "steam_power"
+     ],
+     "effects": {
+      "food_mult": 0.25
+     },
+     "unlock_buildings": [],
+     "unlock_units": [],
+     "description": "+%25 Gıda"
+    },
+    {
+     "id": "artillery_corps",
+     "name": "Topçu Birlikleri",
+     "cost": 200,
+     "requires": [
+      "railways"
+     ],
+     "effects": {},
+     "unlock_buildings": [],
+     "unlock_units": [
+      "artillery"
+     ],
+     "description": "Topçu birliği"
+    }
+   ]
+  },
+  {
+   "id": "world_wars",
+   "name": "Dünya Savaşları Çağı",
+   "start_year": 1925,
+   "techs": [
+    {
+     "id": "internal_combustion",
+     "name": "İçten Yanmalı Motor",
+     "cost": 300,
+     "requires": [
+      "railways"
+     ],
+     "effects": {
+      "industry_mult": 0.15
+     },
+     "unlock_buildings": [
+      "arms_factory"
+     ],
+     "unlock_units": [
+      "tank"
+     ],
+     "description": "Tank, +%15 Sanayi"
+    },
+    {
+     "id": "aviation",
+     "name": "Havacılık",
+     "cost": 350,
+     "requires": [
+      "internal_combustion"
+     ],
+     "effects": {},
+     "unlock_buildings": [],
+     "unlock_units": [
+      "aircraft"
+     ],
+     "description": "Savaş uçağı"
+    },
+    {
+     "id": "radio",
+     "name": "Telsiz ve Radyo",
+     "cost": 250,
+     "requires": [
+      "railways"
+     ],
+     "effects": {
+      "science_mult": 0.1,
+      "defense_mult": 0.1
+     },
+     "unlock_buildings": [
+      "hospital"
+     ],
+     "unlock_units": [],
+     "description": "+%10 Bilim, +%10 Savunma"
+    },
+    {
+     "id": "mass_production",
+     "name": "Seri Üretim",
+     "cost": 400,
+     "requires": [
+      "internal_combustion"
+     ],
+     "effects": {
+      "industry_mult": 0.2
+     },
+     "unlock_buildings": [
+      "mega_factory"
+     ],
+     "unlock_units": [
+      "mech"
+     ],
+     "description": "Büyük Fabrika, +%20 Sanayi"
+    }
+   ]
+  },
+  {
+   "id": "cold_war",
+   "name": "Soğuk Savaş Çağı",
+   "start_year": 1955,
+   "techs": [
+    {
+     "id": "nuclear_physics",
+     "name": "Nükleer Fizik",
+     "cost": 700,
+     "requires": [
+      "aviation"
+     ],
+     "effects": {
+      "science_mult": 0.1
+     },
+     "unlock_buildings": [
+      "power_plant"
+     ],
+     "unlock_units": [],
+     "description": "Nükleer Santral (petrol krizine bağışıklık)"
+    },
+    {
+     "id": "electronics",
+     "name": "Elektronik",
+     "cost": 600,
+     "requires": [
+      "radio"
+     ],
+     "effects": {
+      "science_mult": 0.15
+     },
+     "unlock_buildings": [
+      "research_lab"
+     ],
+     "unlock_units": [],
+     "description": "Araştırma Laboratuvarı, +%15 Bilim"
+    },
+    {
+     "id": "espionage",
+     "name": "İstihbarat Ağları",
+     "cost": 650,
+     "requires": [
+      "radio"
+     ],
+     "effects": {},
+     "unlock_buildings": [],
+     "unlock_units": [],
+     "description": "Casusluk operasyonları (Diplomasi paneli)"
+    },
+    {
+     "id": "rocketry",
+     "name": "Roketçilik",
+     "cost": 800,
+     "requires": [
+      "nuclear_physics"
+     ],
+     "effects": {
+      "attack_mult": 0.1
+     },
+     "unlock_buildings": [],
+     "unlock_units": [
+      "missile"
+     ],
+     "description": "+%10 Saldırı gücü"
+    }
+   ]
+  },
+  {
+   "id": "digital",
+   "name": "Dijital Çağ",
+   "start_year": 1995,
+   "techs": [
+    {
+     "id": "internet",
+     "name": "İnternet",
+     "cost": 1200,
+     "requires": [
+      "electronics"
+     ],
+     "effects": {
+      "science_mult": 0.2
+     },
+     "unlock_buildings": [
+      "data_center"
+     ],
+     "unlock_units": [],
+     "description": "Veri Merkezi, +%20 Bilim"
+    },
+    {
+     "id": "drones",
+     "name": "İHA Teknolojisi",
+     "cost": 1400,
+     "requires": [
+      "rocketry",
+      "internet"
+     ],
+     "effects": {},
+     "unlock_buildings": [],
+     "unlock_units": [
+      "drone"
+     ],
+     "description": "İHA birimi"
+    },
+    {
+     "id": "renewable_energy",
+     "name": "Yenilenebilir Enerji",
+     "cost": 1300,
+     "requires": [
+      "electronics"
+     ],
+     "effects": {},
+     "unlock_buildings": [
+      "solar_farm"
+     ],
+     "unlock_units": [],
+     "description": "Güneş Çiftliği (petrol krizine bağışıklık)"
+    },
+    {
+     "id": "ai_economy",
+     "name": "Dijital Ekonomi",
+     "cost": 1600,
+     "requires": [
+      "internet"
+     ],
+     "effects": {
+      "gold_mult": 0.25
+     },
+     "unlock_buildings": [
+      "finance_center"
+     ],
+     "unlock_units": [],
+     "description": "Finans Merkezi, +%25 ticaret geliri"
+    },
+    {
+     "id": "fusion_project",
+     "name": "Uzay / Füzyon Projesi",
+     "cost": 5000,
+     "requires": [
+      "drones",
+      "renewable_energy",
+      "ai_economy"
+     ],
+     "effects": {},
+     "unlock_buildings": [],
+     "unlock_units": [],
+     "description": "BİLİMSEL ZAFER: projeyi tamamla!",
+     "victory": true
+    }
+   ]
+  }
+ ]
 }
