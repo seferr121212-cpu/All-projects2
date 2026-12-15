@@ -30,7 +30,9 @@ func _on_month(year: int, _month: int) -> void:
 func aggression(f: int) -> float:
 	var base: float = float(GameManager.get_ideology(DiplomacyManager.get_ideology(f)).get("aggression", 0.5))
 	var diff_mult: float = [0.6, 1.0, 1.3, 1.6][GameManager.difficulty]
-	return base * diff_mult * EventManager.mult("aggression_mult", f)
+	# Büyük devletler daha az saldırganlaşır (kartopu etkisini sınırlar).
+	var size_damp: float = 3.0 / maxf(3.0, float(EconomyManager.cities_of(f).size()) * 1.5)
+	return base * diff_mult * size_damp * EventManager.mult("aggression_mult", f)
 
 
 # --- Ekonomi ---------------------------------------------------------------------
