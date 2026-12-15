@@ -10,3 +10,10 @@ Fazlar 1–5 oynanabilir prototip (görsel cila henüz yapılmadı).
 - **Zafer:** Askeri (10 şehir), Ekonomik (12.000 altın + 3 ticaret rotası), Bilimsel (Füzyon Projesi), Diplomatik (5 müttefik). 2026'ya kadar kazanamazsan oyun biter.
 - Veri: `data/*.json` (ideolojiler, teknolojiler, binalar, birimler, tarihsel olaylar).
 - Autoload'lar: GameManager, EconomyManager, TechManager, EventManager, DiplomacyManager, MilitaryManager, AIController, VictoryManager.
+
+## Görseller (gerçekçi arazi ve sprite'lar)
+
+- **Arazi:** `scenes/main/Terrain.gd` + `Terrain.gdshader` — gürültüden üretilen yükseklik/nem haritası, fotoğraf dokulu biyomlar, animasyonlu su, ağaç/kaya dağılımı.
+- **Şehir/birim sprite'ları:** `assets/sprites/` altındaki izometrik PNG'ler `tools/Bake.tscn` ile (3D → 2:1 izometrik) önceden üretilir:
+  `xvfb-run -a godot --path . --rendering-driver opengl3 res://tools/Bake.tscn`
+- **Lisans:** `assets/textures` dokuları [Poly Haven](https://polyhaven.com) kaynaklıdır, CC0. Büyük 3D modeller (`assets/models/`) depoya dahil değildir.
