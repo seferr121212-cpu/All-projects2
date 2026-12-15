@@ -1,6 +1,6 @@
 class_name City
 extends Node2D
-## Haritadaki tek bir şehir-devlet: kimlik, nüfus, ideoloji ve üretim verisi.
+## Haritadaki tek bir şehir-devlet görseli; durum EconomyManager'da tutulur.
 
 const CLICK_RADIUS: float = 64.0
 
@@ -10,37 +10,36 @@ const CLICK_RADIUS: float = 64.0
 
 var city_id: int = -1
 var city_name: String = ""
-var population: int = 0
-var ideology_id: String = ""
-var is_player: bool = false
-var city_color: Color = Color.WHITE
-var base_production: Dictionary = {}
 
 var _ring_tween: Tween
 
 
-func setup(data: Dictionary) -> void:
-	city_id = data["id"]
-	city_name = data["name"]
-	population = data["population"]
-	ideology_id = data["ideology"]
-	is_player = data["is_player"]
-	city_color = data["color"]
-	base_production = data["production"]
-	if is_node_ready():
-		_apply_visuals()
+func setup(id: int, display_name: String) -> void:
+	city_id = id
+	city_name = display_name
 
 
 func _ready() -> void:
-	_apply_visuals()
+	refresh()
+	EconomyManager.city_changed.connect(func(cid: int) -> void:
+		if cid == city_id:
+			refresh())
 	# Belirme animasyonu.
 	scale = Vector2.ZERO
 	create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT) \
 		.tween_property(self, "scale", Vector2.ONE, 0.5)
 
 
-func get_ideology_name() -> String:
-	return String(GameManager.get_ideology(ideology_id).get("name", "?"))
+func owner_id() -> int:
+	return int(EconomyManager.cities.get(city_id, {}).get("owner", city_id))
+
+
+func is_player() -> bool:
+	return owner_id() == GameManager.PLAYER_ID
+
+
+func owner_color() -> Color:
+	return DiplomacyManager.factions.get(owner_id(), {}).get("color", Color.WHITE)
 
 
 func contains_point(world_point: Vector2) -> bool:
@@ -58,7 +57,10 @@ func set_selected(selected: bool) -> void:
 		_ring_tween.tween_property(_ring, "modulate:a", 1.0, 0.6)
 
 
-func _apply_visuals() -> void:
-	_body.color = city_color
-	_label.text = ("★ " if is_player else "") + city_name
-	_label.add_theme_color_override("font_color", city_color.lightened(0.35))
+func refresh() -> void:
+	var col: Color = owner_color()
+	_body.color = col
+	var c: Dictionary = EconomyManager.cities.get(city_id, {})
+	var garrison: int = MilitaryManager.units_count(c.get("garrison", {}))
+	_label.text = "%s%s%s" % ["★ " if is_player() else "", city_name, "  ⚔%d" % garrison if garrison > 0 else ""]
+	_label.add_theme_color_override("font_color", col.lightened(0.35))

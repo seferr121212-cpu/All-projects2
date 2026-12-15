@@ -13,14 +13,14 @@ grow_horizontal = 2
 
 [node name="Margin" type="MarginContainer" parent="TopBar"]
 layout_mode = 2
-theme_override_constants/margin_left = 16
+theme_override_constants/margin_left = 12
 theme_override_constants/margin_top = 6
-theme_override_constants/margin_right = 16
+theme_override_constants/margin_right = 12
 theme_override_constants/margin_bottom = 6
 
 [node name="Row" type="HBoxContainer" parent="TopBar/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 24
+theme_override_constants/separation = 14
 
 [node name="FoodLabel" type="Label" parent="TopBar/Margin/Row"]
 unique_name_in_owner = true
@@ -42,16 +42,26 @@ layout_mode = 2
 layout_mode = 2
 size_flags_horizontal = 3
 
+[node name="EraLabel" type="Label" parent="TopBar/Margin/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7, 0.78, 0.9, 1)
+
 [node name="DateLabel" type="Label" parent="TopBar/Margin/Row"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(150, 0)
+custom_minimum_size = Vector2(120, 0)
 layout_mode = 2
-theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/font_size = 18
 horizontal_alignment = 1
+
+[node name="TaxOption" type="OptionButton" parent="TopBar/Margin/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Vergi oranı: yüksek vergi altın getirir, istikrarı düşürür."
 
 [node name="Speed" type="HBoxContainer" parent="TopBar/Margin/Row"]
 layout_mode = 2
-theme_override_constants/separation = 4
+theme_override_constants/separation = 3
 
 [node name="PauseButton" type="Button" parent="TopBar/Margin/Row/Speed"]
 unique_name_in_owner = true
@@ -77,6 +87,16 @@ layout_mode = 2
 toggle_mode = true
 text = "4x"
 
+[node name="TechButton" type="Button" parent="TopBar/Margin/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Teknoloji [T]"
+
+[node name="DiplomacyButton" type="Button" parent="TopBar/Margin/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Diplomasi [F]"
+
 [node name="CityPanel" type="PanelContainer" parent="."]
 unique_name_in_owner = true
 visible = false
@@ -84,50 +104,38 @@ anchors_preset = 11
 anchor_left = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -300.0
+offset_left = -370.0
 offset_top = 48.0
 grow_horizontal = 0
 grow_vertical = 2
 
 [node name="Margin" type="MarginContainer" parent="CityPanel"]
 layout_mode = 2
-theme_override_constants/margin_left = 16
-theme_override_constants/margin_top = 16
-theme_override_constants/margin_right = 16
-theme_override_constants/margin_bottom = 16
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 12
 
-[node name="VBox" type="VBoxContainer" parent="CityPanel/Margin"]
+[node name="Scroll" type="ScrollContainer" parent="CityPanel/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 8
+horizontal_scroll_mode = 0
 
-[node name="CityNameLabel" type="Label" parent="CityPanel/Margin/VBox"]
+[node name="CityContent" type="VBoxContainer" parent="CityPanel/Margin/Scroll"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 24
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
 
-[node name="OwnerLabel" type="Label" parent="CityPanel/Margin/VBox"]
+[node name="Toasts" type="VBoxContainer" parent="."]
 unique_name_in_owner = true
-layout_mode = 2
-
-[node name="HSeparator" type="HSeparator" parent="CityPanel/Margin/VBox"]
-layout_mode = 2
-
-[node name="InfoLabel" type="Label" parent="CityPanel/Margin/VBox"]
-unique_name_in_owner = true
-layout_mode = 2
-
-[node name="HSeparator2" type="HSeparator" parent="CityPanel/Margin/VBox"]
-layout_mode = 2
-
-[node name="ProductionTitle" type="Label" parent="CityPanel/Margin/VBox"]
-layout_mode = 2
-text = "Üretim (saniyelik)"
-
-[node name="ProductionLabel" type="Label" parent="CityPanel/Margin/VBox"]
-unique_name_in_owner = true
-layout_mode = 2
-
-[node name="CloseButton" type="Button" parent="CityPanel/Margin/VBox"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Kapat"
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 12.0
+offset_top = -260.0
+offset_right = 420.0
+offset_bottom = -12.0
+grow_vertical = 0
+mouse_filter = 2
+alignment = 2
+theme_override_constants/separation = 4

@@ -5,6 +5,7 @@ signal city_selected(city: City)
 signal selection_cleared
 
 const CITY_SCENE: PackedScene = preload("res://scenes/entities/City.tscn")
+const ARMY_SCENE: PackedScene = preload("res://scenes/entities/Army.tscn")
 const CITY_COUNT: int = 10
 const MAP_SIZE: Vector2 = Vector2(4000, 2400)
 const MAP_MARGIN: float = 300.0
@@ -24,19 +25,44 @@ const CITY_COLORS: Array[Color] = [
 @onready var _cities_root: Node2D = $Cities
 @onready var _camera: CameraController = $Camera
 @onready var _hud: MainHUD = $MainHUD
+@onready var _armies_root: Node2D = $Armies
 
 var cities: Array[City] = []
+var _army_nodes: Dictionary = {}
 var selected_city: City = null
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
 func _ready() -> void:
 	_rng.randomize()
-	EconomyManager.reset()
 	_build_ground()
 	_spawn_cities()
 	_hud.bind_map(self)
 	_camera.focus_on(cities[0].global_position)
+	MilitaryManager.army_spawned.connect(_on_army_spawned)
+	MilitaryManager.army_removed.connect(_on_army_removed)
+
+
+func _process(_delta: float) -> void:
+	for id: int in _army_nodes:
+		if MilitaryManager.armies.has(id):
+			(_army_nodes[id] as ArmyMarker).update_from(MilitaryManager.armies[id])
+
+
+func _on_army_spawned(id: int) -> void:
+	var marker: ArmyMarker = ARMY_SCENE.instantiate()
+	marker.army_id = id
+	var army: Dictionary = MilitaryManager.armies[id]
+	marker.color = DiplomacyManager.factions[army["owner"]]["color"]
+	_armies_root.add_child(marker)
+	marker.update_from(army)
+	_army_nodes[id] = marker
+
+
+func _on_army_removed(id: int) -> void:
+	if _army_nodes.has(id):
+		(_army_nodes[id] as Node).queue_free()
+		_army_nodes.erase(id)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -47,8 +73,23 @@ func _unhandled_input(event: InputEvent) -> void:
 				_select_city(city)
 				return
 		_clear_selection()
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
+		_order_army(event.shift_pressed)
 	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 		_clear_selection()
+
+
+## Sağ tık: seçili kendi şehrinin garnizonunu tıklanan şehre gönder (Shift = yarısı).
+func _order_army(half: bool) -> void:
+	if selected_city == null or selected_city.owner_id() != GameManager.PLAYER_ID:
+		return
+	var world_pos: Vector2 = get_global_mouse_position()
+	for city: City in cities:
+		if city.contains_point(world_pos) and city != selected_city:
+			var err: String = MilitaryManager.order_move(selected_city.city_id, city.city_id, 0.5 if half else 1.0)
+			if err != "":
+				GameManager.notify(err, "bad")
+			return
 
 
 func _select_city(city: City) -> void:
@@ -114,28 +155,34 @@ func _make_tile_atlas() -> Image:
 func _spawn_cities() -> void:
 	var positions: Array[Vector2] = _generate_positions()
 	var ideology_ids: Array = GameManager.ideologies.keys()
+	var specialties: Array = EconomyManager.SPECIALTIES.keys()
 	var names: Array[String] = CITY_NAMES.duplicate()
 	names.shuffle()
 
+	var datas: Array = []
 	for i: int in CITY_COUNT:
-		var is_player: bool = i == 0
-		var ideology: String = GameManager.player_ideology_id if is_player \
+		var ideology: String = GameManager.player_ideology_id if i == 0 \
 				else String(ideology_ids[_rng.randi() % ideology_ids.size()])
-		var data: Dictionary = {
-			"id": i,
-			"name": names[i],
-			"population": _rng.randi_range(80, 500) * 1000,
-			"ideology": ideology,
-			"is_player": is_player,
-			"color": CITY_COLORS[i],
-			"production": _random_production(),
-		}
+		var population: int = _rng.randi_range(80, 350) * 1000
+		var specialty: String = String(specialties[(i + _rng.randi() % 4) % specialties.size()])
+		datas.append({
+			"id": i, "name": names[i], "population": population, "ideology": ideology,
+			"color": CITY_COLORS[i], "pos": positions[i], "specialty": specialty,
+			"production": _make_production(population, specialty),
+		})
+
+	EconomyManager.setup_world(datas)
+	DiplomacyManager.setup_factions(datas)
+	TechManager.reset()
+	EventManager.reset()
+	MilitaryManager.reset()
+
+	for d: Dictionary in datas:
 		var city: City = CITY_SCENE.instantiate()
-		city.position = positions[i]
+		city.position = d["pos"]
 		_cities_root.add_child(city)
-		city.setup(data)
+		city.setup(d["id"], d["name"])
 		cities.append(city)
-		EconomyManager.register_city(i, data["production"], ideology, is_player)
 
 
 ## Rastgele ama birbirine MIN_CITY_DISTANCE'tan yakın olmayan konumlar.
@@ -162,11 +209,18 @@ func _generate_positions() -> Array[Vector2]:
 	return result
 
 
-## Coğrafi çeşitlilik: her şehir bazı kaynaklarda güçlü, bazılarında zayıf.
-func _random_production() -> Dictionary:
-	return {
-		"food": snappedf(_rng.randf_range(1.0, 5.0), 0.1),
-		"industry": snappedf(_rng.randf_range(1.0, 5.0), 0.1),
-		"gold": snappedf(_rng.randf_range(1.0, 5.0), 0.1),
-		"science": snappedf(_rng.randf_range(0.5, 3.0), 0.1),
+## Coğrafi çeşitlilik: her şehrin bir uzmanlığı (tahıl/demir/petrol/bilgi) vardır.
+## Gıda tabanı nüfusu besleyecek düzeyde başlar.
+func _make_production(population: int, specialty: String) -> Dictionary:
+	var p: Dictionary = {
+		"food": population / 1000.0 * EconomyManager.FOOD_PER_K * _rng.randf_range(1.0, 1.5),
+		"industry": _rng.randf_range(1.0, 2.5),
+		"gold": _rng.randf_range(1.0, 2.5),
+		"science": _rng.randf_range(0.3, 1.0),
 	}
+	match specialty:
+		"grain": p["food"] += 4.0
+		"iron": p["industry"] += 3.0
+		"oil": p["gold"] += 3.5
+		"scholars": p["science"] += 2.0
+	return p

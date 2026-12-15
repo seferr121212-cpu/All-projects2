@@ -1,17 +1,20 @@
 extends Node
-## Oyun saati, hız, zorluk ve oyuncu ideolojisini tutan global yönetici.
+## Oyun saati, hız, zorluk, oyuncu ideolojisi, veri dosyaları ve bildirimler.
 ## Zaman: 1900.0'dan başlar, 1x hızda saniyede 1 ay ilerler.
 
 signal date_changed(year: float)
 signal month_passed(year: int, month: int)
 signal speed_changed(speed: int)
 signal paused_changed(paused: bool)
+signal notification(text: String, level: String)
+signal game_ended(won: bool, title: String, text: String)
 
 enum Difficulty { EASY, NORMAL, HARD, NIGHTMARE }
 
+const PLAYER_ID: int = 0
+const CITY_COUNT: int = 10
 const START_YEAR: float = 1900.0
 const END_YEAR: float = 2026.0
-const MONTHS_PER_SECOND: float = 1.0
 const SPEEDS: Array[int] = [1, 2, 4]
 const MONTH_NAMES: Array[String] = [
 	"Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
@@ -25,12 +28,17 @@ const DIFFICULTY_INFO: Dictionary = {
 }
 
 var game_year: float = START_YEAR
+var months_per_second: float = 1.0
 var paused: bool = false
+var ended: bool = false
 var speed: int = 1
 var difficulty: Difficulty = Difficulty.NORMAL
 var player_ideology_id: String = "democracy"
 var ideologies: Dictionary = {}
 var tech_tree: Dictionary = {}
+var buildings: Dictionary = {}
+var units: Dictionary = {}
+var events: Array = []
 
 var _last_month_index: int = 0
 
@@ -38,20 +46,20 @@ var _last_month_index: int = 0
 func _ready() -> void:
 	ideologies = _load_json("res://data/ideologies.json")
 	tech_tree = _load_json("res://data/tech_tree.json")
+	buildings = _load_json("res://data/buildings.json")
+	units = _load_json("res://data/units.json")
+	events = _load_json("res://data/events.json").get("events", [])
 
 
 func _process(delta: float) -> void:
-	if paused:
+	if paused or ended:
 		return
-	var prev_month: int = _last_month_index
-	game_year += delta * speed * MONTHS_PER_SECOND / 12.0
-	if game_year >= END_YEAR:
-		game_year = END_YEAR
+	game_year = minf(game_year + delta * speed * months_per_second / 12.0, END_YEAR)
 	date_changed.emit(game_year)
-	var month_index: int = total_months()
-	if month_index != prev_month:
-		_last_month_index = month_index
-		month_passed.emit(get_year(), get_month())
+	var target: int = total_months()
+	while _last_month_index < target and not ended:
+		_last_month_index += 1
+		month_passed.emit(int(START_YEAR) + floori(_last_month_index / 12.0), _last_month_index % 12)
 
 
 func start_new_game(ideology_id: String, new_difficulty: Difficulty) -> void:
@@ -59,8 +67,14 @@ func start_new_game(ideology_id: String, new_difficulty: Difficulty) -> void:
 	difficulty = new_difficulty
 	game_year = START_YEAR
 	paused = false
+	ended = false
 	speed = 1
-	_last_month_index = total_months()
+	_last_month_index = 0
+
+
+## Oyun içi geçen süre (ay cinsinden). Duraklatılmışsa 0.
+func game_delta(delta: float) -> float:
+	return 0.0 if paused or ended else delta * speed * months_per_second
 
 
 func total_months() -> int:
@@ -92,6 +106,17 @@ func set_speed(value: int) -> void:
 	speed = value
 	set_paused(false)
 	speed_changed.emit(speed)
+
+
+func notify(text: String, level: String = "info") -> void:
+	notification.emit(text, level)
+
+
+func end_game(won: bool, title: String, text: String) -> void:
+	if ended:
+		return
+	ended = true
+	game_ended.emit(won, title, text)
 
 
 func get_ideology(id: String) -> Dictionary:

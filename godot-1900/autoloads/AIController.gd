@@ -1,0 +1,178 @@
+extends Node
+## 9 yapay zeka devletinin aylık kararları: inşaat, araştırma, eğitim, diplomasi ve savaş.
+
+const PEACE_YEARS: int = 8           # Oyunun ilk yıllarında saldırı yok
+const DIPLOMACY_PERIOD: int = 3      # Kaç ayda bir diplomasi kararı
+
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	_rng.randomize()
+	GameManager.month_passed.connect(_on_month)
+
+
+func _on_month(year: int, _month: int) -> void:
+	if GameManager.ended:
+		return
+	var month_index: int = GameManager.total_months()
+	for f: int in DiplomacyManager.alive_factions():
+		if f == GameManager.PLAYER_ID:
+			continue
+		_build(f)
+		_research(f)
+		_train(f)
+		_military(f)
+		if (month_index + f) % DIPLOMACY_PERIOD == 0:
+			_diplomacy(f, year)
+
+
+func aggression(f: int) -> float:
+	var base: float = float(GameManager.get_ideology(DiplomacyManager.get_ideology(f)).get("aggression", 0.5))
+	var diff_mult: float = [0.6, 1.0, 1.3, 1.6][GameManager.difficulty]
+	return base * diff_mult * EventManager.mult("aggression_mult", f)
+
+
+# --- Ekonomi ---------------------------------------------------------------------
+
+func _build(f: int) -> void:
+	var aggr: float = aggression(f)
+	var ideo: String = DiplomacyManager.get_ideology(f)
+	for id: int in EconomyManager.cities_of(f):
+		var c: Dictionary = EconomyManager.cities[id]
+		if not c["queue"].is_empty():
+			continue
+		var rates: Dictionary = EconomyManager.get_city_rates(id)
+		var best: String = ""
+		var best_score: float = 0.0
+		for bid: String in GameManager.buildings:
+			if EconomyManager.can_build(id, bid) != "":
+				continue
+			var s: float = _building_score(bid, c, rates, aggr, ideo)
+			s *= _rng.randf_range(0.8, 1.2)
+			if s > best_score:
+				best_score = s
+				best = bid
+		if best != "":
+			EconomyManager.start_build(id, best)
+
+
+func _building_score(bid: String, c: Dictionary, rates: Dictionary, aggr: float, ideo: String) -> float:
+	var have: int = c["buildings"].get(bid, 0)
+	match bid:
+		"farm":
+			return 3.5 if rates["food"] < 0.8 else (0.5 if have < 2 else 0.2)
+		"barracks":
+			return (0.3 + aggr * 1.8) * (1.0 if have == 0 else (0.35 if have < 2 else 0.1))
+		"university":
+			return (0.7 + (0.9 if ideo == "technocrat" else 0.0)) / (1.0 + have * 0.4)
+		"factory", "market":
+			return 1.1 / (1.0 + have * 0.3)
+		_:
+			# İleri çağ binaları: etkileri güçlü, hemen tercih edilir.
+			return 2.0 / (1.0 + have * 0.5)
+
+
+func _research(f: int) -> void:
+	var best: String = ""
+	var best_cost: int = 1 << 30
+	for id: String in TechManager.available_techs(f):
+		if id == "fusion_project":
+			continue  # Bilimsel zafer yalnızca oyuncu için.
+		var cost: int = TechManager.cost(f, id)
+		if cost < best_cost and EconomyManager.can_afford(f, { "science": float(cost) }):
+			best_cost = cost
+			best = id
+	if best != "":
+		TechManager.research(f, best)
+
+
+func _train(f: int) -> void:
+	var chance: float = 0.25 + aggression(f) * 0.6
+	for id: int in EconomyManager.cities_of(f):
+		var c: Dictionary = EconomyManager.cities[id]
+		if not c["train_queue"].is_empty() or _rng.randf() > chance:
+			continue
+		var best: String = ""
+		var best_attack: float = 0.0
+		for uid: String in GameManager.units:
+			if MilitaryManager.can_train(id, uid) == "" and float(GameManager.units[uid]["attack"]) > best_attack:
+				best_attack = float(GameManager.units[uid]["attack"])
+				best = uid
+		if best != "":
+			MilitaryManager.queue_train(id, best)
+
+
+# --- Savaş -------------------------------------------------------------------------
+
+func _military(f: int) -> void:
+	for enemy: int in DiplomacyManager.enemies_of(f):
+		for src_id: int in EconomyManager.cities_of(f):
+			var src: Dictionary = EconomyManager.cities[src_id]
+			var my_power: float = MilitaryManager.power_attack(src["garrison"], f)
+			if my_power <= 0.0:
+				continue
+			var best_target: int = -1
+			var best_dist: float = INF
+			for tid: int in EconomyManager.cities_of(enemy):
+				var d: float = src["pos"].distance_to(EconomyManager.cities[tid]["pos"])
+				if d < best_dist and my_power >= MilitaryManager.city_defense(tid) * 1.4:
+					best_dist = d
+					best_target = tid
+			if best_target >= 0:
+				MilitaryManager.order_move(src_id, best_target, 1.0)
+
+
+func _diplomacy(f: int, year: int) -> void:
+	var others: Array[int] = []
+	for o: int in DiplomacyManager.alive_factions():
+		if o != f:
+			others.append(o)
+	if others.is_empty():
+		return
+	others.shuffle()
+
+	# Barış: savaşta zayıf düşen taraf barış ister (oyuncuya teklif etmez).
+	for e: int in DiplomacyManager.enemies_of(f):
+		if e != GameManager.PLAYER_ID and DiplomacyManager.war_months(f, e) >= 12 \
+				and MilitaryManager.faction_power(f) < MilitaryManager.faction_power(e) * 0.7:
+			DiplomacyManager.make_peace(f, e)
+
+	# Ticaret
+	if DiplomacyManager.routes_of(f).size() < DiplomacyManager.MAX_ROUTES and TechManager.has(f, "railways"):
+		for o: int in others:
+			if not DiplomacyManager.has_route(f, o) and not DiplomacyManager.is_at_war(f, o) \
+					and DiplomacyManager.get_relation(f, o) > 0.0:
+				DiplomacyManager.propose_trade(f, o)
+				break
+
+	# İttifak
+	if DiplomacyManager.allies_of(f).size() < 3:
+		for o: int in others:
+			if not DiplomacyManager.is_allied(f, o) and not DiplomacyManager.is_at_war(f, o) \
+					and DiplomacyManager.alliance_score(f, o) >= DiplomacyManager.ALLIANCE_THRESHOLD + 10.0:
+				DiplomacyManager.propose_alliance(f, o)
+				break
+
+	# Saldırı kararı
+	if year < int(GameManager.START_YEAR) + PEACE_YEARS or DiplomacyManager.is_at_war_any(f):
+		return
+	if _rng.randf() > aggression(f) * 0.06:
+		return
+	var my_power: float = MilitaryManager.faction_power(f)
+	var my_city: int = DiplomacyManager.main_city(f)
+	var target: int = -1
+	var best_score: float = -INF
+	for o: int in others:
+		if DiplomacyManager.is_allied(f, o):
+			continue
+		var their: float = MilitaryManager.faction_power(o)
+		var dist: float = EconomyManager.cities[my_city]["pos"].distance_to(EconomyManager.cities[DiplomacyManager.main_city(o)]["pos"])
+		if my_power < their * 1.5:
+			continue
+		var score: float = my_power / maxf(1.0, their) - dist / 3000.0 - DiplomacyManager.get_relation(f, o) / 100.0
+		if score > best_score:
+			best_score = score
+			target = o
+	if target >= 0:
+		DiplomacyManager.declare_war(f, target)

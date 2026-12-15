@@ -1,8 +1,12 @@
 # 1900'den Günümüze: Şehir Devletleri (Godot 4.7)
 
-Faz 1 prototipi: ideoloji/zorluk seçimi, 1900→2026 zaman sayacı, 10 şehirli harita, kamera ve HUD.
+Fazlar 1–5 oynanabilir prototip (görsel cila henüz yapılmadı).
 
 - Çalıştır: Godot 4.7 ile `godot-1900/project.godot` dosyasını aç, F5.
-- Kamera: WASD / ok tuşları, fare tekerleği ile zoom. Şehre sol tık = bilgi paneli, `Esc` = seçimi kaldır.
-- Zaman: `Boşluk` = duraklat, üst barda 1x/2x/4x.
-- Veri: `data/ideologies.json`, `data/tech_tree.json`.
+- **Kamera:** WASD / ok tuşları, fare tekerleği zoom. **Zaman:** `Boşluk` duraklat, 1x/2x/4x.
+- **Şehir:** sol tık seç (bilgi, inşaat, asker eğitimi). `Esc` seçimi/panelleri kapatır.
+- **Ordu:** kendi şehrini seç → sağ tık ile hedef şehre gönder (`Shift` = yarısı). Düşmana saldırmak için önce savaş ilan et.
+- **T** Teknoloji ağacı • **F** Diplomasi (savaş/barış, ittifak, ticaret, casusluk, zafer durumu). Üst barda vergi oranı.
+- **Zafer:** Askeri (10 şehir), Ekonomik (12.000 altın + 3 ticaret rotası), Bilimsel (Füzyon Projesi), Diplomatik (5 müttefik). 2026'ya kadar kazanamazsan oyun biter.
+- Veri: `data/*.json` (ideolojiler, teknolojiler, binalar, birimler, tarihsel olaylar).
+- Autoload'lar: GameManager, EconomyManager, TechManager, EventManager, DiplomacyManager, MilitaryManager, AIController, VictoryManager.

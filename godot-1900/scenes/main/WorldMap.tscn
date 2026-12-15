@@ -12,6 +12,8 @@ script = ExtResource("1")
 [node name="Cities" type="Node2D" parent="."]
 y_sort_enabled = true
 
+[node name="Armies" type="Node2D" parent="."]
+
 [node name="Camera" type="Camera2D" parent="."]
 limit_left = 0
 limit_top = 0

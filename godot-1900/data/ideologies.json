@@ -2,21 +2,80 @@
 	"democracy": {
 		"name": "Demokrasi",
 		"description": "Açık ticaret ve özgür bilim. Savaş uzadıkça halk memnuniyetsizleşir.",
-		"modifiers": { "trade": 1.25, "science": 1.25, "war_stability": 0.85 }
+		"modifiers": {
+			"trade": 1.25,
+			"science": 1.25,
+			"war_stability": 0.85
+		},
+		"affinity": {
+			"democracy": 25,
+			"authoritarian": -15,
+			"socialist": -10,
+			"technocrat": 10
+		},
+		"special": {
+			"name": "Özgür Birlik",
+			"description": "Demokrasiler birbirine daha kolay ittifak kurar (+20 uyum)."
+		},
+		"aggression": 0.3
 	},
 	"authoritarian": {
 		"name": "Otoriter",
 		"description": "Sert disiplin: güçlü ordu ve hızlı inşaat, ancak zayıf diplomasi.",
-		"modifiers": { "military_production": 1.25, "construction": 1.25, "diplomacy": 0.8 }
+		"modifiers": {
+			"military_production": 1.25,
+			"construction": 1.25,
+			"diplomacy": 0.8
+		},
+		"affinity": {
+			"democracy": -15,
+			"authoritarian": 25,
+			"socialist": 5,
+			"technocrat": -5
+		},
+		"special": {
+			"name": "Seferberlik",
+			"description": "İşgücü (asker) yenilenmesi %50 daha hızlı."
+		},
+		"aggression": 0.85
 	},
 	"socialist": {
 		"name": "Sosyalist",
 		"description": "Planlı ekonomi: tarım ve sanayi güçlü, ticaret geliri zayıf.",
-		"modifiers": { "agriculture": 1.3, "industry": 1.3, "trade_income": 0.8 }
+		"modifiers": {
+			"agriculture": 1.3,
+			"industry": 1.3,
+			"trade_income": 0.8
+		},
+		"affinity": {
+			"democracy": -10,
+			"authoritarian": 5,
+			"socialist": 25,
+			"technocrat": 0
+		},
+		"special": {
+			"name": "Beş Yıllık Plan",
+			"description": "İç istikrar hedefi +5 puan."
+		},
+		"aggression": 0.5
 	},
 	"technocrat": {
 		"name": "Teknokrat",
 		"description": "Bilim odaklı yönetim: bilim üretimi çok yüksek, birimler daha pahalı.",
-		"modifiers": { "science": 1.4, "unit_cost": 1.2 }
+		"modifiers": {
+			"science": 1.4,
+			"unit_cost": 1.2
+		},
+		"affinity": {
+			"democracy": 10,
+			"authoritarian": -5,
+			"socialist": 0,
+			"technocrat": 25
+		},
+		"special": {
+			"name": "Teknokrasi",
+			"description": "Teknoloji maliyetleri %15 daha ucuz."
+		},
+		"aggression": 0.3
 	}
 }

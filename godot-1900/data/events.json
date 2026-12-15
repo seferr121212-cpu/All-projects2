@@ -1,0 +1,92 @@
+{
+	"events": [
+		{
+			"id": "ww1",
+			"year": 1914,
+			"month": 6,
+			"duration": 52,
+			"title": "Büyük Savaş Başladı (1914)",
+			"text": "Küresel savaş dönemi: yapay zeka saldırganlaştı, silah ticareti fabrikalara altın kazandırıyor.",
+			"mods": {
+				"aggression_mult": 1.5,
+				"arms_gold_per_factory": 1.0,
+				"stability_add": -4.0
+			}
+		},
+		{
+			"id": "depression",
+			"year": 1929,
+			"month": 9,
+			"duration": 36,
+			"title": "Büyük Buhran (1929)",
+			"text": "Ticaret gelirleri %50 düştü. Tarım ve iç üretime yatırım yapanlar ayakta kalır.",
+			"mods": {
+				"trade_mult": 0.5,
+				"stability_add": -8.0
+			}
+		},
+		{
+			"id": "ww2",
+			"year": 1939,
+			"month": 8,
+			"duration": 72,
+			"title": "İkinci Dünya Savaşı (1939)",
+			"text": "Küresel savaş yeniden başladı: saldırganlık ve silah ticareti arttı.",
+			"mods": {
+				"aggression_mult": 1.5,
+				"arms_gold_per_factory": 1.5,
+				"stability_add": -4.0
+			}
+		},
+		{
+			"id": "oil_crisis",
+			"year": 1973,
+			"month": 9,
+			"duration": 36,
+			"title": "Petrol Krizi (1973)",
+			"text": "Yakıt maliyeti sanayiyi vuruyor (-%25). Nükleer/yenilenebilir enerjiye geçenler etkilenmez; petrol yatağı olanlar kazanır.",
+			"mods": {
+				"industry_mult": 0.75,
+				"oil_gold_mult": 1.5,
+				"stability_add": -3.0
+			},
+			"exempt_techs": [
+				"nuclear_physics",
+				"renewable_energy"
+			]
+		},
+		{
+			"id": "pandemic",
+			"year": 2020,
+			"month": 2,
+			"duration": 24,
+			"title": "Küresel Salgın ve Siber Saldırılar (2020)",
+			"text": "İç istikrar sarsılıyor. Nasıl karşılık vereceksin?",
+			"mods": {
+				"stability_add": -15.0,
+				"trade_mult": 0.8
+			},
+			"choices": [
+				{
+					"label": "Sınırları kapat",
+					"text": "İstikrar +8, ancak ticaret gelirleri çöker (x0.6).",
+					"player_mods": {
+						"stability_add": 8.0,
+						"trade_mult": 0.6
+					},
+					"cost": {}
+				},
+				{
+					"label": "Sağlık ve siber güvenlik bütçesini artır (200 Altın)",
+					"text": "İstikrar +12, ticaret etkilenmez.",
+					"player_mods": {
+						"stability_add": 12.0
+					},
+					"cost": {
+						"gold": 200
+					}
+				}
+			]
+		}
+	]
+}

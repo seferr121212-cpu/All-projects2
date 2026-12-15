@@ -1,38 +1,76 @@
 class_name MainHUD
 extends CanvasLayer
-## Üst bar (kaynaklar, tarih, hız) ve şehir bilgi paneli.
+## Üst bar, şehir paneli (inşaat/eğitim), bildirimler ve alt pencereler.
 
-const RESOURCE_ICONS: Dictionary = { "food": "🌾", "industry": "🏭", "gold": "💰", "science": "🔬" }
+const TECH_PANEL: PackedScene = preload("res://scenes/ui/TechPanel.tscn")
+const DIPLOMACY_PANEL: PackedScene = preload("res://scenes/ui/DiplomacyPanel.tscn")
+const EVENT_POPUP: PackedScene = preload("res://scenes/ui/EventPopup.tscn")
+const END_SCREEN: PackedScene = preload("res://scenes/ui/EndScreen.tscn")
+const LEVEL_COLORS: Dictionary = {
+	"info": Color("e5e7eb"), "good": Color("86efac"), "bad": Color("fca5a5"),
+	"war": Color("f87171"), "event": Color("fcd34d"),
+}
+const MAX_TOASTS: int = 7
 
 @onready var _res_labels: Dictionary = {
 	"food": %FoodLabel, "industry": %IndustryLabel, "gold": %GoldLabel, "science": %ScienceLabel,
 }
+@onready var _era_label: Label = %EraLabel
 @onready var _date_label: Label = %DateLabel
+@onready var _tax_option: OptionButton = %TaxOption
 @onready var _pause_button: Button = %PauseButton
-@onready var _speed_buttons: Dictionary = {
-	1: %Speed1Button, 2: %Speed2Button, 4: %Speed4Button,
-}
+@onready var _speed_buttons: Dictionary = { 1: %Speed1Button, 2: %Speed2Button, 4: %Speed4Button }
+@onready var _tech_button: Button = %TechButton
+@onready var _diplomacy_button: Button = %DiplomacyButton
 @onready var _city_panel: PanelContainer = %CityPanel
-@onready var _city_name: Label = %CityNameLabel
-@onready var _owner_label: Label = %OwnerLabel
-@onready var _info_label: Label = %InfoLabel
-@onready var _production_label: Label = %ProductionLabel
-@onready var _close_button: Button = %CloseButton
+@onready var _content: VBoxContainer = %CityContent
+@onready var _toasts: VBoxContainer = %Toasts
+
+var _tech_panel: PanelContainer
+var _diplomacy_panel: PanelContainer
+var _event_popup: PanelContainer
+var _end_screen: Control
 
 var _shown_city: City = null
 var _panel_tween: Tween
+var _dyn_label: Label
+var _stability_bar: ProgressBar
+var _action_buttons: Array[Dictionary] = []   # { "btn": Button, "check": Callable, "label": String }
 
 
 func _ready() -> void:
+	_tech_panel = TECH_PANEL.instantiate()
+	_diplomacy_panel = DIPLOMACY_PANEL.instantiate()
+	_event_popup = EVENT_POPUP.instantiate()
+	_end_screen = END_SCREEN.instantiate()
+	for n: Node in [_tech_panel, _diplomacy_panel, _event_popup, _end_screen]:
+		add_child(n)
+
+	for level: Dictionary in EconomyManager.TAX_LEVELS:
+		_tax_option.add_item(level["name"])
+	_tax_option.select(1)
+	_tax_option.item_selected.connect(func(i: int) -> void: EconomyManager.set_tax_level(GameManager.PLAYER_ID, i))
+
 	_pause_button.pressed.connect(func() -> void: GameManager.set_paused(not GameManager.paused))
 	for s: int in _speed_buttons:
 		(_speed_buttons[s] as Button).pressed.connect(func() -> void: GameManager.set_speed(s))
-	_close_button.pressed.connect(hide_city)
+	_tech_button.pressed.connect((_tech_panel as Object).call.bind("toggle"))
+	_diplomacy_button.pressed.connect((_diplomacy_panel as Object).call.bind("toggle"))
 
 	GameManager.date_changed.connect(func(_y: float) -> void: _refresh_date())
 	GameManager.speed_changed.connect(func(_s: int) -> void: _refresh_speed_buttons())
 	GameManager.paused_changed.connect(func(_p: bool) -> void: _refresh_speed_buttons())
+	GameManager.notification.connect(_toast)
+	GameManager.game_ended.connect(func(won: bool, title: String, text: String) -> void:
+		_end_screen.show_result(won, title, text))
 	EconomyManager.resources_changed.connect(_refresh_resources)
+	EconomyManager.city_changed.connect(func(id: int) -> void:
+		if _shown_city and _shown_city.city_id == id:
+			_rebuild_city_panel())
+	TechManager.tech_researched.connect(func(f: int, _t: String) -> void:
+		if f == GameManager.PLAYER_ID and _shown_city:
+			_rebuild_city_panel())
+	EventManager.choice_requested.connect(func(ev: Dictionary) -> void: _event_popup.show_event(ev))
 
 	_refresh_date()
 	_refresh_speed_buttons()
@@ -45,14 +83,28 @@ func bind_map(map: Node) -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_SPACE:
-		GameManager.set_paused(not GameManager.paused)
-		get_viewport().set_input_as_handled()
+	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	match event.keycode:
+		KEY_SPACE:
+			GameManager.set_paused(not GameManager.paused)
+		KEY_T:
+			_tech_panel.toggle()
+		KEY_F:
+			_diplomacy_panel.toggle()
+		KEY_ESCAPE:
+			_tech_panel.visible = false
+			_diplomacy_panel.visible = false
+		_:
+			return
+	get_viewport().set_input_as_handled()
 
+
+# --- Şehir paneli -------------------------------------------------------------------
 
 func show_city(city: City) -> void:
 	_shown_city = city
-	_refresh_city_panel()
+	_rebuild_city_panel()
 	if not _city_panel.visible:
 		_city_panel.visible = true
 		_city_panel.modulate.a = 0.0
@@ -67,23 +119,149 @@ func hide_city() -> void:
 	_city_panel.visible = false
 
 
-func _refresh_city_panel() -> void:
-	if _shown_city == null:
-		return
-	var c: City = _shown_city
-	_city_name.text = c.city_name
-	_city_name.add_theme_color_override("font_color", c.city_color.lightened(0.3))
-	_owner_label.text = "Oyuncu" if c.is_player else "Yapay Zeka"
-	_info_label.text = "Nüfus: %s\nİdeoloji: %s" % [_format_number(c.population), c.get_ideology_name()]
-	var rates: Dictionary = EconomyManager.get_city_rates(c.city_id)
-	var lines: Array[String] = []
-	for res: String in EconomyManager.RESOURCES:
-		lines.append("%s %s: %.1f/sn" % [RESOURCE_ICONS[res], EconomyManager.RESOURCE_NAMES[res], rates[res]])
-	_production_label.text = "\n".join(lines)
+func _label(text: String, size: int = 0, color: Color = Color.WHITE) -> Label:
+	var l: Label = Label.new()
+	l.text = text
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if size > 0:
+		l.add_theme_font_size_override("font_size", size)
+	if color != Color.WHITE:
+		l.add_theme_color_override("font_color", color)
+	_content.add_child(l)
+	return l
 
+
+func _action_button(label: String, tooltip: String, check: Callable, action: Callable) -> void:
+	var b: Button = Button.new()
+	b.text = label
+	b.tooltip_text = tooltip
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.pressed.connect(func() -> void:
+		var err: String = action.call()
+		if err != "":
+			GameManager.notify(err, "bad"))
+	_content.add_child(b)
+	_action_buttons.append({ "btn": b, "check": check, "label": label })
+
+
+func _rebuild_city_panel() -> void:
+	for child: Node in _content.get_children():
+		child.queue_free()
+	_action_buttons.clear()
+	_dyn_label = null
+	_stability_bar = null
+	if _shown_city == null or not EconomyManager.cities.has(_shown_city.city_id):
+		return
+	var id: int = _shown_city.city_id
+	var c: Dictionary = EconomyManager.cities[id]
+	var owner_id: int = c["owner"]
+	var mine: bool = owner_id == GameManager.PLAYER_ID
+	var ideo_name: String = String(GameManager.get_ideology(DiplomacyManager.get_ideology(owner_id))["name"])
+	var faction_color: Color = DiplomacyManager.factions[owner_id]["color"]
+
+	_label(c["name"], 26, faction_color.lightened(0.3))
+	_label("%s  •  %s" % ["Oyuncu" if mine else DiplomacyManager.get_faction_name(owner_id), ideo_name])
+	_label("Uzmanlık: %s" % EconomyManager.SPECIALTIES[c["specialty"]], 0, Color("94a3b8"))
+	_dyn_label = _label("")
+	_stability_bar = ProgressBar.new()
+	_stability_bar.max_value = 100.0
+	_stability_bar.custom_minimum_size = Vector2(0, 18)
+	_content.add_child(_stability_bar)
+	_content.add_child(HSeparator.new())
+
+	if not mine:
+		_build_foreign_section(id, c, owner_id)
+	else:
+		_build_own_section(id, c, owner_id)
+	_update_city_dynamic()
+
+
+func _build_foreign_section(id: int, c: Dictionary, owner_id: int) -> void:
+	var p: int = GameManager.PLAYER_ID
+	var status: String = "Barış"
+	if DiplomacyManager.is_at_war(p, owner_id):
+		status = "SAVAŞ"
+	elif DiplomacyManager.is_allied(p, owner_id):
+		status = "İttifak"
+	_label("Durum: %s  •  İlişki: %d" % [status, roundi(DiplomacyManager.get_relation(p, owner_id))])
+	_label("Garnizon: %s" % MilitaryManager.garrison_text(c["garrison"]))
+	_label("Tahmini savunma gücü: %d" % roundi(MilitaryManager.city_defense(id)))
+	_label("Bu şehre saldırmak için önce savaş ilan et; kendi şehrini seçip sağ tıkla.", 0, Color("94a3b8"))
+	var b: Button = Button.new()
+	b.text = "Diplomasi paneli [F]"
+	b.pressed.connect((_diplomacy_panel as Object).call.bind("toggle"))
+	_content.add_child(b)
+
+
+func _build_own_section(id: int, c: Dictionary, owner_id: int) -> void:
+	_label("İnşaat", 18, Color("fbbf24"))
+	for bid: String in GameManager.buildings:
+		if not TechManager.is_building_unlocked(owner_id, bid):
+			continue
+		var def: Dictionary = GameManager.buildings[bid]
+		var cost: Dictionary = def["cost"]
+		_action_button(
+			"%s  (%d🏭 %d💰, %d ay)" % [def["name"], cost["industry"], cost["gold"], EconomyManager.build_months(owner_id, bid)],
+			def["description"],
+			func() -> String: return EconomyManager.can_build(id, bid),
+			func() -> String: return EconomyManager.start_build(id, bid))
+	_label("Asker Eğitimi", 18, Color("fbbf24"))
+	for uid: String in GameManager.units:
+		if not TechManager.is_unit_unlocked(owner_id, uid):
+			continue
+		var udef: Dictionary = GameManager.units[uid]
+		var uc: Dictionary = MilitaryManager.unit_cost(owner_id, uid)
+		_action_button(
+			"%s  (%d👤 %d🏭 %d💰)" % [udef["name"], udef["cost"]["manpower"], roundi(uc["industry"]), roundi(uc["gold"])],
+			"Saldırı %d • Savunma %d • Hız %.1f" % [udef["attack"], udef["defense"], udef["speed"]],
+			func() -> String: return MilitaryManager.can_train(id, uid),
+			func() -> String: return MilitaryManager.queue_train(id, uid))
+	_label("Sağ tık: garnizonu hedef şehre gönder (Shift = yarısı).\nHedef düşmansa ordu saldırır.", 0, Color("94a3b8"))
+
+
+func _update_city_dynamic() -> void:
+	if _shown_city == null or _dyn_label == null or not EconomyManager.cities.has(_shown_city.city_id):
+		return
+	var id: int = _shown_city.city_id
+	var c: Dictionary = EconomyManager.cities[id]
+	var r: Dictionary = EconomyManager.get_city_rates(id)
+	var lines: Array[String] = []
+	lines.append("Nüfus: %s / %s" % [_fmt(int(c["pop"])), _fmt(int(EconomyManager.pop_cap(c)))])
+	lines.append("Bina alanı: %d / %d  •  Verimlilik: %d%%" % [
+		EconomyManager.building_count(c) + c["queue"].size(), EconomyManager.slots(c), roundi(r.get("efficiency", 1.0) * 100.0)])
+	var st: float = c["stability"]
+	var st_text: String = "GREV" if st < 25.0 else ("Huzursuz" if st < 45.0 else "Stabil")
+	lines.append("İstikrar: %d%% (%s)%s" % [roundi(st), st_text, "  ⚠ AÇLIK" if c["starving"] else ""])
+	if c["owner"] == GameManager.PLAYER_ID:
+		lines.append("")
+		lines.append("Üretim / ay:")
+		lines.append("🌾 Gıda %+.1f (üretim %.1f, tüketim %.1f)" % [r["food"], r["food_gross"], r["consumption"]])
+		lines.append("🏭 Sanayi %+.1f   💰 Altın %+.1f   🔬 Bilim %+.1f" % [r["industry"], r["gold"], r["science"]])
+		lines.append("👤 İşgücü: %d (+%.1f/ay)" % [int(c["manpower"]), r["manpower"]])
+		var b_parts: PackedStringArray = []
+		for bid: String in c["buildings"]:
+			b_parts.append("%d× %s" % [c["buildings"][bid], GameManager.buildings[bid]["name"]])
+		lines.append("")
+		lines.append("Binalar: %s" % (", ".join(b_parts) if not b_parts.is_empty() else "yok"))
+		for q: Dictionary in c["queue"]:
+			lines.append("🔨 %s — %d ay" % [GameManager.buildings[q["building"]]["name"], q["remaining"]])
+		lines.append("Garnizon: %s" % MilitaryManager.garrison_text(c["garrison"]))
+		for q: Dictionary in c["train_queue"]:
+			lines.append("⚔ %s eğitiliyor — %d ay" % [GameManager.units[q["unit"]]["name"], q["remaining"]])
+	_dyn_label.text = "\n".join(lines)
+	_stability_bar.value = st
+	for entry: Dictionary in _action_buttons:
+		var reason: String = entry["check"].call()
+		var btn: Button = entry["btn"]
+		btn.disabled = reason != ""
+		btn.text = entry["label"] + (("   — " + reason) if reason != "" else "")
+
+
+# --- Üst bar ------------------------------------------------------------------------
 
 func _refresh_date() -> void:
 	_date_label.text = GameManager.get_date_string()
+	_era_label.text = TechManager.get_era_name()
 
 
 func _refresh_speed_buttons() -> void:
@@ -94,13 +272,36 @@ func _refresh_speed_buttons() -> void:
 
 func _refresh_resources() -> void:
 	var totals: Dictionary = EconomyManager.get_player_totals()
+	var rates: Dictionary = EconomyManager.get_player_rates()
 	for res: String in EconomyManager.RESOURCES:
-		(_res_labels[res] as Label).text = "%s %s: %s" % [
-			RESOURCE_ICONS[res], EconomyManager.RESOURCE_NAMES[res], _format_number(int(totals[res]))]
-	_refresh_city_panel()
+		var l: Label = _res_labels[res]
+		l.text = "%s %s (%+.1f)" % [EconomyManager.RESOURCE_ICONS[res], _fmt(int(totals[res])), rates[res]]
+		l.tooltip_text = "%s: stok ve aylık net değişim" % EconomyManager.RESOURCE_NAMES[res]
+	_update_city_dynamic()
 
 
-func _format_number(value: int) -> String:
+# --- Bildirimler -----------------------------------------------------------------------
+
+func _toast(text: String, level: String) -> void:
+	var panel: PanelContainer = PanelContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l: Label = Label.new()
+	l.text = text
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(380, 0)
+	l.add_theme_color_override("font_color", LEVEL_COLORS.get(level, Color.WHITE))
+	panel.add_child(l)
+	_toasts.add_child(panel)
+	while _toasts.get_child_count() > MAX_TOASTS:
+		_toasts.get_child(0).queue_free()
+		_toasts.remove_child(_toasts.get_child(0))
+	var tw: Tween = create_tween()
+	tw.tween_interval(6.0)
+	tw.tween_property(panel, "modulate:a", 0.0, 1.0)
+	tw.tween_callback(panel.queue_free)
+
+
+func _fmt(value: int) -> String:
 	var s: String = str(absi(value))
 	var out: String = ""
 	while s.length() > 3:

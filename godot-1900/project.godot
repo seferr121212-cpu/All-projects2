@@ -12,6 +12,12 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 
 GameManager="*res://autoloads/GameManager.gd"
 EconomyManager="*res://autoloads/EconomyManager.gd"
+TechManager="*res://autoloads/TechManager.gd"
+EventManager="*res://autoloads/EventManager.gd"
+DiplomacyManager="*res://autoloads/DiplomacyManager.gd"
+MilitaryManager="*res://autoloads/MilitaryManager.gd"
+AIController="*res://autoloads/AIController.gd"
+VictoryManager="*res://autoloads/VictoryManager.gd"
 
 [display]
 
