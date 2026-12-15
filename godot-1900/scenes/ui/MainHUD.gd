@@ -46,6 +46,7 @@ func _ready() -> void:
 	for n: Node in [_tech_panel, _diplomacy_panel, _event_popup, _end_screen]:
 		add_child(n)
 
+	_style_hud()
 	for level: Dictionary in EconomyManager.TAX_LEVELS:
 		_tax_option.add_item(level["name"])
 	_tax_option.select(1)
@@ -75,6 +76,26 @@ func _ready() -> void:
 	_refresh_date()
 	_refresh_speed_buttons()
 	_refresh_resources()
+
+
+const RES_COLORS: Dictionary = {
+	"food": Color("a3e635"), "industry": Color("fb923c"), "gold": Color("fde047"), "science": Color("7dd3fc"),
+}
+
+
+func _style_hud() -> void:
+	var top: StyleBoxFlat = UITheme.box(Color(0.06, 0.08, 0.11, 0.95), 0, UITheme.BORDER, 0, 0, 0)
+	top.border_width_bottom = 2
+	$TopBar.add_theme_stylebox_override("panel", top)
+	var side: StyleBoxFlat = UITheme.box(Color(0.06, 0.08, 0.11, 0.95), 0, UITheme.BORDER, 0, 0, 0)
+	side.border_width_left = 2
+	_city_panel.add_theme_stylebox_override("panel", side)
+	for res: String in _res_labels:
+		(_res_labels[res] as Label).add_theme_color_override("font_color", RES_COLORS[res])
+		(_res_labels[res] as Label).add_theme_font_size_override("font_size", 17)
+	_date_label.add_theme_color_override("font_color", UITheme.GOLD)
+	_date_label.add_theme_font_size_override("font_size", 20)
+	_era_label.add_theme_color_override("font_color", UITheme.TEXT_DIM)
 
 
 func bind_map(map: Node) -> void:
@@ -250,6 +271,8 @@ func _update_city_dynamic() -> void:
 			lines.append("⚔ %s eğitiliyor — %d ay" % [GameManager.units[q["unit"]]["name"], q["remaining"]])
 	_dyn_label.text = "\n".join(lines)
 	_stability_bar.value = st
+	var bar_col: Color = Color("4ade80") if st >= 45.0 else (Color("fbbf24") if st >= 25.0 else Color("ef4444"))
+	_stability_bar.add_theme_stylebox_override("fill", UITheme.box(bar_col, 5, Color(0, 0, 0, 0), 0, 4, 4))
 	for entry: Dictionary in _action_buttons:
 		var reason: String = entry["check"].call()
 		var btn: Button = entry["btn"]
@@ -285,6 +308,10 @@ func _refresh_resources() -> void:
 func _toast(text: String, level: String) -> void:
 	var panel: PanelContainer = PanelContainer.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tc: Color = LEVEL_COLORS.get(level, Color.WHITE)
+	var tstyle: StyleBoxFlat = UITheme.box(Color(0.06, 0.08, 0.11, 0.9), 8, Color(tc.r, tc.g, tc.b, 0.6), 1, 12, 6)
+	tstyle.border_width_left = 4
+	panel.add_theme_stylebox_override("panel", tstyle)
 	var l: Label = Label.new()
 	l.text = text
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

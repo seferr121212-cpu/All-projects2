@@ -19,6 +19,10 @@ MilitaryManager="*res://autoloads/MilitaryManager.gd"
 AIController="*res://autoloads/AIController.gd"
 VictoryManager="*res://autoloads/VictoryManager.gd"
 
+[gui]
+
+theme/custom="res://data/ui_theme.tres"
+
 [display]
 
 window/size/viewport_width=1280

@@ -7,6 +7,7 @@ signal selection_cleared
 const CITY_SCENE: PackedScene = preload("res://scenes/entities/City.tscn")
 const ARMY_SCENE: PackedScene = preload("res://scenes/entities/Army.tscn")
 const CITY_COUNT: int = 10
+const ERA_TINTS: Array[Color] = [Color(1.0, 0.93, 0.80), Color(0.96, 0.95, 0.92), Color(0.93, 0.96, 1.0), Color(1.0, 1.0, 1.0)]
 const MAP_SIZE: Vector2 = Vector2(4000, 2400)
 const MAP_MARGIN: float = 300.0
 const MIN_CITY_DISTANCE: float = 650.0
@@ -26,6 +27,7 @@ const CITY_COLORS: Array[Color] = [
 @onready var _camera: CameraController = $Camera
 @onready var _hud: MainHUD = $MainHUD
 @onready var _armies_root: Node2D = $Armies
+@onready var _tint: CanvasModulate = $Tint
 
 var cities: Array[City] = []
 var _army_nodes: Dictionary = {}
@@ -35,12 +37,22 @@ var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 func _ready() -> void:
 	_rng.randomize()
+	_city_positions = _generate_positions()
 	_build_ground()
 	_spawn_cities()
 	_hud.bind_map(self)
 	_camera.focus_on(cities[0].global_position)
+	_tint.color = ERA_TINTS[TechManager.get_era_index()]
+	GameManager.month_passed.connect(_on_month_tint)
 	MilitaryManager.army_spawned.connect(_on_army_spawned)
 	MilitaryManager.army_removed.connect(_on_army_removed)
+
+
+## Çağ atmosferi: 1900'ün sıcak sepyası → modern çağın berrak tonu.
+func _on_month_tint(_y: int, _m: int) -> void:
+	var target: Color = ERA_TINTS[TechManager.get_era_index()]
+	if not _tint.color.is_equal_approx(target):
+		create_tween().tween_property(_tint, "color", target, 2.5)
 
 
 func _process(_delta: float) -> void:
@@ -107,7 +119,45 @@ func _clear_selection() -> void:
 		selection_cleared.emit()
 
 
-# --- Zemin ---------------------------------------------------------------
+# --- Zemin ---------------------------------------------------------------------
+
+enum Terrain { DEEP, SHALLOW, SAND, GRASS, MEADOW, FOREST, HILLS, MOUNTAIN }
+
+const TERRAIN_BASE: Array[Color] = [
+	Color("1d3c5c"), Color("2b6a8c"), Color("cdb98a"), Color("5d8f46"),
+	Color("7aa352"), Color("3d6b3a"), Color("8c7e58"), Color("8b8f99"),
+]
+const WATER_MARGIN: float = 1400.0
+
+var _city_positions: Array[Vector2] = []
+
+
+func _terrain_at(world: Vector2, elev: FastNoiseLite, moist: FastNoiseLite) -> int:
+	var e: float = elev.get_noise_2dv(world)
+	# Kıta etkisi: harita kenarlarına doğru deniz.
+	var cx: float = (world.x / MAP_SIZE.x - 0.5) * 2.0
+	var cy: float = (world.y / MAP_SIZE.y - 0.5) * 2.0
+	e -= maxf(0.0, maxf(absf(cx), absf(cy)) - 0.62) * 2.2
+	# Şehirlerin çevresi her zaman kara olsun.
+	for p: Vector2 in _city_positions:
+		var d: float = world.distance_to(p)
+		if d < 380.0:
+			e = maxf(e, lerpf(0.30, 0.0, d / 380.0))
+	if e < -0.30:
+		return Terrain.DEEP
+	if e < -0.12:
+		return Terrain.SHALLOW
+	if e < -0.05:
+		return Terrain.SAND
+	if e > 0.62:
+		return Terrain.MOUNTAIN
+	if e > 0.46:
+		return Terrain.HILLS
+	var m: float = moist.get_noise_2dv(world)
+	if m > 0.18:
+		return Terrain.FOREST
+	return Terrain.MEADOW if m < -0.1 else Terrain.GRASS
+
 
 func _build_ground() -> void:
 	var tile_set: TileSet = TileSet.new()
@@ -118,42 +168,104 @@ func _build_ground() -> void:
 	var source: TileSetAtlasSource = TileSetAtlasSource.new()
 	source.texture = ImageTexture.create_from_image(_make_tile_atlas())
 	source.texture_region_size = TILE_SIZE
-	for i: int in 2:
+	for i: int in TERRAIN_BASE.size():
 		source.create_tile(Vector2i(i, 0))
 	tile_set.add_source(source, 0)
 	_ground.tile_set = tile_set
 
-	# İzometrik elmas düzeninde: dünya.x = (x - y) * w/2, dünya.y = (x + y) * h/2.
-	# u = x + y ve v = x - y üzerinden gezip haritanın tamamını kapla.
-	var max_u: int = ceili(MAP_SIZE.y / (TILE_SIZE.y * 0.5)) + 2
-	var max_v: int = ceili(MAP_SIZE.x / (TILE_SIZE.x * 0.5)) + 2
-	for u: int in range(0, max_u + 1):
-		for v: int in range(0, max_v + 1):
+	var elev: FastNoiseLite = FastNoiseLite.new()
+	elev.seed = _rng.randi()
+	elev.frequency = 0.0007
+	elev.fractal_octaves = 3
+	var moist: FastNoiseLite = FastNoiseLite.new()
+	moist.seed = _rng.randi()
+	moist.frequency = 0.0012
+
+	# İzometrik elmas düzeni: dünya.x = (x - y) * w/2, dünya.y = (x + y) * h/2.
+	# u = x + y, v = x - y üzerinden gezip (deniz payıyla) haritanın tamamını kapla.
+	var pad_u: int = ceili(WATER_MARGIN / (TILE_SIZE.y * 0.5))
+	var pad_v: int = ceili(WATER_MARGIN / (TILE_SIZE.x * 0.5))
+	var max_u: int = ceili(MAP_SIZE.y / (TILE_SIZE.y * 0.5)) + pad_u
+	var max_v: int = ceili(MAP_SIZE.x / (TILE_SIZE.x * 0.5)) + pad_v
+	for u: int in range(-pad_u, max_u + 1):
+		for v: int in range(-pad_v, max_v + 1):
 			if (u + v) % 2 != 0:
 				continue
+			var world: Vector2 = Vector2(v * TILE_SIZE.x * 0.5, u * TILE_SIZE.y * 0.5)
 			var cell: Vector2i = Vector2i((u + v) >> 1, (u - v) >> 1)
-			_ground.set_cell(cell, 0, Vector2i(u & 1, 0))
+			_ground.set_cell(cell, 0, Vector2i(_terrain_at(world, elev, moist), 0))
 
 
-## İki tonlu elmas (izometrik) karolardan oluşan prosedürel atlas.
+## Gölgelendirilmiş, hafif gürültülü elmas karolar (yumuşak kenarlı).
 func _make_tile_atlas() -> Image:
-	var img: Image = Image.create(TILE_SIZE.x * 2, TILE_SIZE.y, false, Image.FORMAT_RGBA8)
-	var tones: Array[Color] = [Color("2f4a38"), Color("35523f")]
-	var edge: Color = Color("27402f")
+	var count: int = TERRAIN_BASE.size()
+	var img: Image = Image.create(TILE_SIZE.x * count, TILE_SIZE.y, false, Image.FORMAT_RGBA8)
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 7
 	var half: Vector2 = Vector2(TILE_SIZE) * 0.5
-	for t: int in 2:
+	for t: int in count:
+		var base: Color = TERRAIN_BASE[t]
 		for py: int in TILE_SIZE.y:
 			for px: int in TILE_SIZE.x:
-				var d: float = absf(px + 0.5 - half.x) / half.x + absf(py + 0.5 - half.y) / half.y
-				if d <= 1.0:
-					img.set_pixel(t * TILE_SIZE.x + px, py, edge if d > 0.94 else tones[t])
+				var nx: float = (px + 0.5 - half.x) / half.x
+				var ny: float = (py + 0.5 - half.y) / half.y
+				var d: float = absf(nx) + absf(ny)
+				if d >= 1.06:
+					continue
+				var shade: float = 1.0 + (-nx - ny) * 0.035 + rng.randf_range(-0.03, 0.03)
+				var col: Color = Color(base.r * shade, base.g * shade, base.b * shade, 1.0)
+				img.set_pixel(t * TILE_SIZE.x + px, py, col)
+		# Karoya özgü detaylar
+		var ox: int = t * TILE_SIZE.x
+		match t:
+			Terrain.FOREST:
+				for i: int in 7:
+					_dot(img, ox, half, rng, base.darkened(0.35), 6, 3)
+					_dot(img, ox, half, rng, base.lightened(0.12), 3, 2)
+			Terrain.HILLS:
+				for i: int in 4:
+					_dot(img, ox, half, rng, base.lightened(0.2), 9, 4)
+					_dot(img, ox, half, rng, base.darkened(0.2), 7, 3)
+			Terrain.MOUNTAIN:
+				for i: int in 3:
+					_dot(img, ox, half, rng, base.darkened(0.25), 12, 5)
+				_dot(img, ox, half, Vector2(0, -2), Color("e8ecf2"), 8, 3)
+			Terrain.SHALLOW, Terrain.DEEP:
+				for i: int in 3:
+					_dot(img, ox, half, rng, base.lightened(0.10), 10, 1)
+			Terrain.MEADOW:
+				for i: int in 5:
+					_dot(img, ox, half, rng, Color("e9d56a"), 2, 1)
 	return img
+
+
+## Karo içinde (elmas sınırı içinde kalacak şekilde) küçük bir elips çizer.
+func _dot(img: Image, ox: int, half: Vector2, source: Variant, color: Color, rx: int, ry: int) -> void:
+	var cxy: Vector2
+	if source is RandomNumberGenerator:
+		cxy = Vector2(source.randf_range(-0.55, 0.55) * half.x, source.randf_range(-0.55, 0.55) * half.y)
+		if absf(cxy.x) / half.x + absf(cxy.y) / half.y > 0.6:
+			cxy *= 0.5
+	else:
+		cxy = source
+	for y: int in range(-ry, ry + 1):
+		for x: int in range(-rx, rx + 1):
+			if (x * x) / float(rx * rx) + (y * y) / float(ry * ry) > 1.0:
+				continue
+			var px: int = int(half.x + cxy.x) + x
+			var py: int = int(half.y + cxy.y) + y
+			if px < 0 or py < 0 or px >= TILE_SIZE.x or py >= TILE_SIZE.y:
+				continue
+			if absf(px + 0.5 - half.x) / half.x + absf(py + 0.5 - half.y) / half.y >= 0.94:
+				continue
+			var cur: Color = img.get_pixel(ox + px, py)
+			img.set_pixel(ox + px, py, cur.lerp(color, 0.85))
 
 
 # --- Şehirler ----------------------------------------------------------------
 
 func _spawn_cities() -> void:
-	var positions: Array[Vector2] = _generate_positions()
+	var positions: Array[Vector2] = _city_positions
 	var ideology_ids: Array = GameManager.ideologies.keys()
 	var specialties: Array = EconomyManager.SPECIALTIES.keys()
 	var names: Array[String] = CITY_NAMES.duplicate()

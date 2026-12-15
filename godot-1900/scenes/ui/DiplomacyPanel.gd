@@ -10,10 +10,6 @@ var _timer: float = 0.0
 
 
 func _ready() -> void:
-	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = Color(0.1, 0.12, 0.16, 0.97)
-	style.set_corner_radius_all(6)
-	add_theme_stylebox_override("panel", style)
 	var margin: MarginContainer = MarginContainer.new()
 	for side: String in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 14)
