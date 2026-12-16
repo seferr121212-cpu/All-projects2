@@ -12,7 +12,8 @@ const DIRS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), 
 const CATEGORIES: Array = [
 	["Yollar & Bölgeler", ["road", "zone_r", "zone_c", "zone_i", "dezone", "bulldoze"]],
 	["Hizmetler", ["b:police", "b:fire_station", "b:school", "b:hospital", "b:park", "b:university", "b:barracks"]],
-	["Ulaşım", ["road", "avenue", "b:tram_stop", "b:transit_depot", "b:metro_station", "b:train_station", "line:tram", "line:metro", "line:rail"]],
+	["Ulaşım", ["road", "avenue", "b:tram_stop", "b:transit_depot", "b:metro_station", "b:train_station", "b:ferry_pier", "b:airport"]],
+	["Hatlar", ["line:tram", "line:metro", "line:rail", "line:ferry"]],
 	["Altyapı", ["b:coal_plant", "b:water_tower", "b:power_plant", "b:solar_farm", "b:harbor"]],
 	["Üretim", ["b:farm", "b:factory", "b:mega_factory", "b:arms_factory", "b:market", "b:bank", "b:finance_center", "b:research_lab", "b:data_center"]],
 ]
@@ -25,6 +26,7 @@ const TOOLS: Dictionary = {
 	"avenue": ["Bulvar", "Sürükleyerek sokakları bulvara çevir: 2,4 kat kapasite (kare başı 6 altın, İçten Yanmalı Motor).", ""],
 	"line:tram": ["Tramvay / otobüs hattı", "Durakları sırayla tıkla; sağ tık veya Enter ile hattı tamamla. Yollar üzerinden gider, depo gerekir.", "p_tram_stop"],
 	"line:metro": ["Metro hattı", "Metro istasyonlarını sırayla tıkla; yer altından gider, yollara yük bindirmez.", "p_metro_station"],
+	"line:ferry": ["Vapur hattı", "İskeleleri sırayla tıkla; vapurlar deniz üzerinden gider (kıyı şehri).", "p_ferry_pier"],
 	"line:rail": ["Banliyö hattı", "Garları sırayla tıkla; geniş kapsama ve sanayiye yük taşımacılığı.", "p_train_station"],
 	"bulldoze": ["Buldozer", "Yol, bina ve bölge binalarını yıkar (ana binalar ekonomiden de düşer).", ""],
 }
@@ -806,6 +808,8 @@ func _refresh_stats() -> void:
 	UIKit.bar_row(_stats_box, "Trafik", clampf(tr / 1.5, 0.0, 1.0),
 		UIKit.GOOD if tr < 0.7 else (UIKit.WARN if tr < 1.0 else UIKit.BAD),
 		"%s  (%d tıkalı yol)" % ["akıcı" if tr < 0.7 else ("yoğun" if tr < 1.0 else "SIKIŞIK"), int(s.get("jammed", 0))])
+	if int(s.get("airports", 0)) > 0:
+		UIKit.kv(_stats_box, "✈ Turizm geliri", "+%.1f altın/ay" % float(s.get("tourism", 0.0)), UIKit.GOOD)
 	UIKit.bar_row(_stats_box, "Toplu taşıma", float(s.get("transit_share", 0.0)), Color("38bdf8"),
 		"%d%% yolculuk  •  %sK yolcu" % [roundi(float(s.get("transit_share", 0.0)) * 100.0), UIKit.fmt(float(s.get("riders", 0.0)) / 1000.0)])
 	UIKit.kv(_stats_box, "Hizmet bakımı", "−%.1f altın/ay" % s["upkeep"], UIKit.BAD)
@@ -1148,6 +1152,10 @@ func _draw_lines(p: Dictionary) -> void:
 			"metro":
 				for i: int in poly.size() - 1:
 					_cv.draw_dashed_line(poly[i], poly[i + 1], Color(col.r, col.g, col.b, 0.85), 4.0, 10.0)
+			"ferry":
+				for i: int in poly.size() - 1:
+					_cv.draw_dashed_line(poly[i], poly[i + 1], Color(1, 1, 1, 0.55), 2.0, 6.0)
+				_cv.draw_polyline(poly, Color(col.r, col.g, col.b, 0.35), 5.0)
 			"rail":
 				_cv.draw_polyline(poly, Color("4b3a2a"), 7.0)
 				_cv.draw_polyline(poly, Color("c0c4c8"), 3.0)
@@ -1214,6 +1222,11 @@ func _draw_anim() -> void:
 				_vehicle(pos, dir, 0.24, 0.13, cc, 4.0)
 			else:
 				_anim.draw_colored_polygon(_car_quad(pos, dir, 0.24, 0.13), cc)
+	# Havalimanı: inen ve kalkan uçaklar
+	for oid: int in p["objs"]:
+		var ao: Dictionary = p["objs"][oid]
+		if ao["id"] == "airport" and ao["done"]:
+			_planes(Vector2(ao["pos"]), time + float(oid) * 3.7)
 	# Hat araçları
 	for ln: Dictionary in p.get("lines", []):
 		if not CityPlanner.line_active(p, ln):
@@ -1230,12 +1243,12 @@ func _draw_anim() -> void:
 		var kind: String = ln["kind"]
 		var col: Color = _line_color(ln)
 		var nveh: int = clampi(int(total / 7.0) + 1, 1, 6)
-		var spd: float = { "tram": 1.2, "metro": 3.0, "rail": 2.4 }[kind]
+		var spd: float = { "tram": 1.2, "metro": 3.0, "rail": 2.4, "ferry": 0.8 }[kind]
 		for k: int in nveh:
 			var d: float = fposmod(time * spd + total * 2.0 * k / nveh, total * 2.0)
 			var fwd: bool = d <= total
 			var x: float = d if fwd else total * 2.0 - d
-			var cars: int = 1 if kind == "tram" else 3
+			var cars: int = 1 if kind == "tram" or kind == "ferry" else 3
 			for car: int in cars:
 				var xx: float = clampf(x - car * 0.55 * (1.0 if fwd else -1.0), 0.0, total)
 				var seg: int = 1
@@ -1247,6 +1260,8 @@ func _draw_anim() -> void:
 				var pos: Vector2 = a.lerp(b, clampf((xx - cum[seg - 1]) / sl, 0.0, 1.0))
 				var dv: Vector2 = (b - a).normalized()
 				match kind:
+					"ferry":
+						_ferry(pos, dv, col)
 					"metro":
 						_vehicle(pos, dv, 0.5, 0.2, Color(col.r, col.g, col.b, 0.55), 3.0)
 					"rail":
@@ -1389,3 +1404,76 @@ func _car_quad(pos: Vector2, dir: Vector2, length: float, width: float) -> Packe
 	var f: Vector2 = dir * length * 0.5
 	var sd: Vector2 = Vector2(-dir.y, dir.x) * width * 0.5
 	return PackedVector2Array([_iso(pos - f - sd), _iso(pos + f - sd), _iso(pos + f + sd), _iso(pos - f + sd)])
+
+
+## Vapur: beyaz gövde, renkli şerit, arkasında köpük izi.
+func _ferry(pos: Vector2, dir: Vector2, col: Color) -> void:
+	var sd: Vector2 = Vector2(-dir.y, dir.x)
+	for k: int in 3:
+		var back: Vector2 = pos - dir * (0.45 + k * 0.25)
+		_anim.draw_line(_iso(back + sd * (0.12 + k * 0.08)), _iso(back - dir * 0.2 + sd * (0.2 + k * 0.1)), Color(1, 1, 1, 0.45 - k * 0.12), 1.5)
+		_anim.draw_line(_iso(back - sd * (0.12 + k * 0.08)), _iso(back - dir * 0.2 - sd * (0.2 + k * 0.1)), Color(1, 1, 1, 0.45 - k * 0.12), 1.5)
+	var hull: PackedVector2Array = [_iso(pos + dir * 0.45), _iso(pos + dir * 0.2 + sd * 0.16), _iso(pos - dir * 0.4 + sd * 0.16),
+		_iso(pos - dir * 0.4 - sd * 0.16), _iso(pos + dir * 0.2 - sd * 0.16)]
+	var up: Vector2 = Vector2(0, -3)
+	_anim.draw_colored_polygon(hull, Color("1f2937"))
+	var deck: PackedVector2Array = []
+	for q: Vector2 in hull:
+		deck.append(q + up)
+	_anim.draw_colored_polygon(deck, Color("f8fafc"))
+	_vehicle(pos - dir * 0.05, dir, 0.4, 0.2, col, 5.0)
+
+
+## Uçaklar: biri piste iner, diğeri kalkar (pist kare-yerel v=1.1, u: 0→5).
+func _planes(origin: Vector2, time: float) -> void:
+	var period: float = 16.0
+	for k: int in 2:
+		var ph: float = fposmod(time + k * period * 0.5, period) / period
+		var u: float
+		var hgt: float
+		var landing: bool = k == 0
+		if landing:
+			# yaklaşma (−9 → 0.4, alçalarak), sonra pistte yavaşlama
+			if ph < 0.55:
+				var f: float = ph / 0.55
+				u = lerpf(-9.0, 0.4, f)
+				hgt = lerpf(90.0, 0.0, f)
+			else:
+				var f2: float = (ph - 0.55) / 0.45
+				u = lerpf(0.4, 4.2, 1.0 - (1.0 - f2) * (1.0 - f2))
+				hgt = 0.0
+		else:
+			# pistte hızlanma, sonra tırmanıp uzaklaşma
+			if ph < 0.4:
+				var f3: float = ph / 0.4
+				u = lerpf(0.5, 3.6, f3 * f3)
+				hgt = 0.0
+			else:
+				var f4: float = (ph - 0.4) / 0.6
+				u = lerpf(3.6, 14.0, f4)
+				hgt = lerpf(0.0, 110.0, f4 * f4)
+		var gp: Vector2 = origin + Vector2(u, 1.1 + (0.0 if landing else 0.0))
+		var fade: float = clampf(1.0 - maxf(0.0, maxf(-u, u - 5.0) - 4.0) / 5.0, 0.0, 1.0)
+		if fade <= 0.0:
+			continue
+		_plane(gp, Vector2(1, 0), hgt, fade)
+
+
+func _plane(gp: Vector2, dir: Vector2, hgt: float, alpha: float) -> void:
+	var sd: Vector2 = Vector2(-dir.y, dir.x)
+	var shape: Array = [
+		[dir * 0.55, dir * 0.4 + sd * 0.06, dir * 0.05 + sd * 0.07, dir * 0.0 + sd * 0.55, -dir * 0.15 + sd * 0.55,
+		 -dir * 0.12 + sd * 0.07, -dir * 0.42 + sd * 0.05, -dir * 0.5 + sd * 0.22, -dir * 0.58 + sd * 0.22, -dir * 0.55,
+		 -dir * 0.58 - sd * 0.22, -dir * 0.5 - sd * 0.22, -dir * 0.42 - sd * 0.05, -dir * 0.12 - sd * 0.07,
+		 -dir * 0.15 - sd * 0.55, dir * 0.0 - sd * 0.55, dir * 0.05 - sd * 0.07, dir * 0.4 - sd * 0.06]]
+	var shadow: PackedVector2Array = []
+	var body: PackedVector2Array = []
+	for q: Vector2 in shape[0]:
+		var pt: Vector2 = _iso(gp + q)
+		shadow.append(pt + Vector2(hgt * 0.25, 0))
+		body.append(pt + Vector2(0, -hgt - 4.0))
+	_anim.draw_colored_polygon(shadow, Color(0, 0, 0, 0.28 * alpha * clampf(1.0 - hgt / 140.0, 0.2, 1.0)))
+	_anim.draw_colored_polygon(body, Color(0.96, 0.97, 0.98, alpha))
+	_anim.draw_polyline(body + PackedVector2Array([body[0]]), Color(0.35, 0.4, 0.5, 0.8 * alpha), 1.0)
+	var tail: Vector2 = _iso(gp - dir * 0.52) + Vector2(0, -hgt - 4.0)
+	_anim.draw_line(tail, tail + Vector2(0, -6), Color(0.12, 0.35, 0.67, alpha), 3.0)

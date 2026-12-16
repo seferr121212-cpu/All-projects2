@@ -74,6 +74,9 @@ Kendi şehirlerinin her biri 48×48 karelik bir plan ızgarasıdır. Şehir pane
 - **Metro** (Seri Üretim): istasyonlar yer altından bağlanır, yollara yük bindirmez, ~%58 pay.
 - **Banliyö treni** (Demiryolları): geniş kapsamalı garlar; sanayinin kamyon trafiğini de yarıya indirir.
 - Hat aracıyla durakları sırayla tıkla, sağ tık / Enter ile hattı tamamla. Hat listesi sağdaki kartta (durum: çalışıyor / depo gerekli / yol bağlantısı yok), her hat silinebilir. Durak başına aylık bakım ödenir.
+- **Vapur hattı** (kıyı şehirleri): denize uzanan iskeleler; vapurlar açık denizden (kıyıdan uzak) rota bulur, ~%38 pay.
+- **Havalimanı** (Havacılık, şehir başına bir tane, 5×5): mutluluğa ve nüfusa bağlı turizm geliri, ticaret talebi artar; uçak gürültüsü çevresindeki konutların değerini düşürür. Pistte iniş-kalkış yapan uçaklar görünür.
+- Ulaşım binaları "Ulaşım" sekmesinde, hat araçları "Hatlar" sekmesinde.
 - Bilgi katmanları: **Trafik** (yeşil → kırmızı) ve **Toplu taşıma** (durak kapsaması, yolculukların taşınma payı).
 
 ## Ses ve içerik

@@ -264,6 +264,8 @@ func can_build(city_id: int, bid: String) -> String:
 	var planned: bool = CityPlanner.has_plan(city_id)
 	if GameManager.buildings[bid].get("civic", false) and not planned:
 		return "Yalnız şehir planında"
+	if planned and bool(CityPlanner.pdef(bid).get("unique", false)) and CityPlanner.has_building(city_id, bid):
+		return "Şehirde zaten var"
 	if not planned and building_count(c) + c["queue"].size() >= slots(c):
 		return "Boş alan yok"
 	if c["queue"].size() >= (MAX_QUEUE + 2 if planned else MAX_QUEUE):

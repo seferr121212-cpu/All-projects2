@@ -29,6 +29,7 @@ const AVENUE_TECH: String = "internal_combustion"
 const LINE_KINDS: Dictionary = {
 	"tram": { "name": "Tramvay", "name_late": "Otobüs", "share": 0.32, "stop_upkeep": 0.08, "color": Color("f59e0b") },
 	"metro": { "name": "Metro", "name_late": "Metro", "share": 0.58, "stop_upkeep": 0.2, "color": Color("ef4444") },
+	"ferry": { "name": "Vapur", "name_late": "Vapur", "share": 0.38, "stop_upkeep": 0.15, "color": Color("0ea5e9") },
 	"rail": { "name": "Banliyö treni", "name_late": "Banliyö treni", "share": 0.45, "stop_upkeep": 0.2, "color": Color("a855f7") },
 }
 const LINE_COLORS: Array[Color] = [Color("f59e0b"), Color("ef4444"), Color("22c55e"), Color("3b82f6"), Color("a855f7"),
@@ -577,6 +578,13 @@ func recompute(city_id: int) -> void:
 		s["coverage"][sv] = float(cov_count[sv]) / maxf(1.0, s["n_r"])
 	s["pollution"] = pol_sum / maxf(1.0, s["n_r"])
 	s["happiness"] = happy_sum / maxf(1.0, res_pop_w)
+	# Havalimanı: mutluluğa ve nüfusa bağlı turizm/iş seyahati geliri
+	var airports: int = 0
+	for oid: int in p["objs"]:
+		if p["objs"][oid]["id"] == "airport" and p["objs"][oid]["done"]:
+			airports += 1
+	s["airports"] = airports
+	s["tourism"] = airports * (0.6 + 2.4 * s["happiness"]) * (0.6 + c["pop"] / 1000000.0)
 	# Çalışanlar ve iş yerleri
 	var workers: float = c["pop"] * 0.5
 	var jobs: float = s["jobs_c"] + s["jobs_i"] + s["jobs_b"]
@@ -599,7 +607,8 @@ func recompute(city_id: int) -> void:
 	# Talep (−1..1)
 	var pop: float = c["pop"]
 	s["demand_r"] = clampf((pop / maxf(1.0, s["housing"]) - 0.8) * 2.5 + (jobs - workers) / maxf(1.0, workers) * 0.6, -1.0, 1.0)
-	s["demand_c"] = clampf((pop * 0.12 - s["jobs_c"]) / maxf(1.0, pop * 0.12), -1.0, 1.0)
+	s["demand_c"] = clampf((pop * 0.12 - s["jobs_c"]) / maxf(1.0, pop * 0.12) + 0.15 * s["airports"], -1.0, 1.0)
+	s["gold"] += s["tourism"]
 	s["demand_i"] = clampf((pop * 0.2 - s["jobs_i"]) / maxf(1.0, pop * 0.2) + 0.15, -1.0, 1.0)
 	# İstikrara etkisi
 	var stab: float = clampf((s["happiness"] - 0.45) * 22.0, -8.0, 8.0)
@@ -819,6 +828,8 @@ func line_active(p: Dictionary, ln: Dictionary) -> bool:
 	for oid: int in ln["stops"]:
 		if not p["objs"].has(oid) or not p["objs"][oid]["done"]:
 			return false
+	if ln["kind"] == "ferry" and not ln.get("connected", true):
+		return false
 	if ln["kind"] == "tram":
 		if not ln.get("connected", true):
 			return false
@@ -838,6 +849,8 @@ func line_problem(city_id: int, ln: Dictionary) -> String:
 	for oid: int in ln["stops"]:
 		if p["objs"].has(oid) and not p["objs"][oid]["done"]:
 			return "Duraklar inşa ediliyor"
+	if ln["kind"] == "ferry" and not ln.get("connected", true):
+		return "İskeleler arasında deniz yolu yok"
 	if ln["kind"] == "tram":
 		if not ln.get("connected", true):
 			return "Duraklar arasında yol bağlantısı yok"
@@ -890,7 +903,7 @@ func _rebuild_paths(p: Dictionary) -> void:
 				continue
 			var o: Dictionary = p["objs"][st[i]]
 			var ctr: Vector2 = Vector2(o["pos"]) + Vector2(o["size"], o["size"]) * 0.5
-			if ln["kind"] != "tram":
+			if ln["kind"] != "tram" and ln["kind"] != "ferry":
 				pts.append(ctr)
 				continue
 			if i == 0:
@@ -899,7 +912,7 @@ func _rebuild_paths(p: Dictionary) -> void:
 			var prev: Dictionary = p["objs"].get(st[i - 1], {})
 			if prev.is_empty():
 				continue
-			var path: Array[Vector2i] = _road_route(p, prev, o)
+			var path: Array[Vector2i] = _road_route(p, prev, o) if ln["kind"] == "tram" else _water_route(p, prev, o)
 			if path.is_empty():
 				ok = false
 				pts.append(ctr)
@@ -949,3 +962,73 @@ func _road_route(p: Dictionary, a: Dictionary, b: Dictionary) -> Array[Vector2i]
 	while prev[path[0]] != path[0]:
 		path.push_front(prev[path[0]])
 	return path
+
+
+func has_building(city_id: int, bid: String) -> bool:
+	var p: Dictionary = plans.get(city_id, {})
+	for oid: int in p.get("objs", {}):
+		if p["objs"][oid]["id"] == bid:
+			return true
+	return false
+
+
+## Vapur rotası: iskelelerin yakınındaki su karelerinden deniz üzerinden BFS (8 yön).
+func _water_route(p: Dictionary, a: Dictionary, b: Dictionary) -> Array[Vector2i]:
+	var near: Callable = func(o: Dictionary) -> Array[Vector2i]:
+		var out: Array[Vector2i] = []
+		for t: Vector2i in footprint(o["pos"], int(o["size"])):
+			for dx: int in range(-2, 3):
+				for dy: int in range(-2, 3):
+					var q: Vector2i = t + Vector2i(dx, dy)
+					if p["water"].has(q) and not out.has(q):
+						out.append(q)
+		return out
+	var start: Array[Vector2i] = near.call(a)
+	var goals: Array[Vector2i] = near.call(b)
+	if start.is_empty() or goals.is_empty():
+		return []
+	# Dijkstra: kıyıya bitişik su kareleri pahalı (vapur açıktan gitsin).
+	var dist: Dictionary = {}
+	var prev: Dictionary = {}
+	var open: Dictionary = {}
+	for t: Vector2i in start:
+		dist[t] = 0.0
+		prev[t] = t
+		open[t] = true
+	var found: Vector2i = Vector2i(-1, -1)
+	while not open.is_empty():
+		var t: Vector2i = Vector2i(-1, -1)
+		var best: float = INF
+		for k: Vector2i in open:
+			if dist[k] < best:
+				best = dist[k]
+				t = k
+		open.erase(t)
+		if goals.has(t):
+			found = t
+			break
+		for dx: int in range(-1, 2):
+			for dy: int in range(-1, 2):
+				var n: Vector2i = t + Vector2i(dx, dy)
+				if (dx == 0 and dy == 0) or not p["water"].has(n):
+					continue
+				var shore: float = 0.0
+				for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(2, 0), Vector2i(0, 2), Vector2i(-2, 0), Vector2i(0, -2)]:
+					if in_grid(n + d) and not p["water"].has(n + d):
+						shore += 1.0
+				var nd: float = best + (1.41 if dx != 0 and dy != 0 else 1.0) + shore * 0.8
+				if nd < float(dist.get(n, INF)):
+					dist[n] = nd
+					prev[n] = t
+					open[n] = true
+	if found.x < 0:
+		return []
+	var path: Array[Vector2i] = [found]
+	while prev[path[0]] != path[0]:
+		path.push_front(prev[path[0]])
+	# Kıyıdan biraz açığa al (her ikinci kare yeterli, çizgi yumuşasın)
+	var out2: Array[Vector2i] = []
+	for i: int in path.size():
+		if i % 2 == 0 or i == path.size() - 1:
+			out2.append(path[i])
+	return out2

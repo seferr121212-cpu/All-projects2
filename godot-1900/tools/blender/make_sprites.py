@@ -1328,12 +1328,66 @@ def _train_station(mt):
         box(x, 0, 0, 0.15, 15.5, 0.1, rail)
 
 
+def _pier(mt):
+    wood = material("pier_wood", base=(120, 88, 58))
+    post = material("pier_post", base=(70, 52, 36))
+    box(5.0, 0, 0.6, 10.0, 2.6, 0.25, wood)
+    for x in (1.5, 4.5, 7.5, 9.8):
+        for y in (-1.15, 1.15):
+            box(x, y, -1.0, 0.3, 0.3, 1.8, post)
+    box(9.6, 0, 0.85, 1.0, 3.6, 0.2, wood)
+    hall = material("pier_hall", base=(235, 232, 222), windows=((60, 90, 120), 1.2, 1.2, 0.5), roof=(30, 110, 150))
+    box(-1.0, 0, 0, 4.2, 4.6, 3.0, hall)
+    gable(-1.0, 0, 3.0, 4.2, 4.6, 1.2, material("pier_roof", base=(30, 110, 150)))
+    box(1.6, 1.9, 0, 0.12, 0.12, 3.2, post)
+    box(1.6, 1.9, 3.0, 0.9, 0.08, 0.6, material("ferry_sign", base=(14, 165, 233)))
+
+
+def _airport(mt):
+    asph = material("rw_asphalt", base=(70, 72, 76))
+    grass = material("rw_grass", base=(110, 140, 80))
+    white = material("rw_white", base=(240, 240, 235))
+    box(0, 0, 0, 40.0, 40.0, 0.04, grass)
+    # Pist (tile v=1.1 -> y=+11.2), boydan boya
+    box(0, 11.2, 0.05, 40.0, 7.0, 0.06, asph)
+    for k in range(12):
+        box(-17.5 + k * 3.2, 11.2, 0.12, 1.6, 0.35, 0.02, white)
+    for x in (-18.6, 18.6):
+        for j in range(4):
+            box(x, 11.2 - 2.4 + j * 1.6, 0.12, 1.8, 0.4, 0.02, white)
+    # Taksi yolu ve apron
+    box(0, 4.0, 0.05, 36.0, 2.4, 0.06, asph)
+    box(-2.0, -6.0, 0.05, 26.0, 9.0, 0.06, material("apron", base=(120, 122, 126)))
+    for x in (-12.0, 8.0):
+        box(x, -0.5, 0.05, 2.4, 7.0, 0.06, asph)
+    # Terminal
+    term = material("terminal", base=(220, 224, 230), windows=((40, 80, 120), 1.4, 2.4, 0.7), roof=(150, 155, 160))
+    box(-2.0, -14.5, 0, 24.0, 7.0, 5.0, term)
+    box(-2.0, -14.5, 5.0, 24.6, 7.6, 0.4, mt["metal"])
+    for x in (-8.0, -2.0, 4.0):
+        box(x, -9.6, 2.2, 1.4, 3.0, 1.2, mt["glass"] if "glass" in mt else term)
+    # Kule
+    cyl(14.5, -6.0, 0, 1.1, 13.0, material("tower", base=(225, 225, 220)), 16)
+    cyl(14.5, -6.0, 13.0, 2.0, 2.2, material("tower_glass", base=(60, 110, 140)), 16)
+    cyl(14.5, -6.0, 15.2, 2.2, 0.4, mt["metal"], 16)
+    # Hangar
+    box(13.5, -15.0, 0, 9.0, 8.0, 6.0, mt["metal"])
+    # Park etmiş uçaklar (apronda)
+    for x in (-10.0, -2.0, 6.0):
+        body = material("plane_white", base=(245, 246, 248))
+        box(x, -6.5, 1.0, 1.2, 7.0, 1.2, body)
+        box(x, -6.0, 1.2, 9.0, 1.4, 0.2, body)
+        box(x, -9.6, 1.4, 3.2, 0.8, 0.15, body)
+        box(x, -9.8, 1.6, 0.2, 0.8, 2.0, material("plane_tail", base=(30, 90, 170)))
+
+
 PLAN_SPRITES = {
     "townhall": (lambda mt: town_hall(0, 0, 0.0, mt), 2, 1.3),
     "police": (_police, 1, 1.4), "fire_station": (_fire, 1, 1.4), "school": (_school, 2, 1.2),
     "park": (_park, 1, 1.2), "water_tower": (_water_tower, 1, 2.0), "coal_plant": (_coal, 2, 1.6),
     "tram_stop": (_tram_stop, 1, 1.2), "transit_depot": (_depot, 2, 1.2),
     "metro_station": (_metro, 1, 1.3), "train_station": (_train_station, 2, 1.3),
+    "ferry_pier": (_pier, 2, 1.0), "airport": (_airport, 5, 1.0),
 }
 
 

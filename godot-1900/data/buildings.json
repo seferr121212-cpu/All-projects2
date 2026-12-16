@@ -512,5 +512,52 @@
    "upkeep": 0.6
   },
   "civic": true
+ },
+ "ferry_pier": {
+  "name": "Vapur İskelesi",
+  "cost": {
+   "industry": 15,
+   "gold": 25
+  },
+  "months": 2,
+  "effects": {},
+  "requires_tech": "",
+  "requires_coast": true,
+  "description": "Vapur hattı iskelesi (kıyıda). İskeleler arasında deniz üzerinden yolcu taşır; yollara yük bindirmez.",
+  "plan": {
+   "size": 1,
+   "power": 0,
+   "water": 0,
+   "jobs": 60,
+   "coast": true,
+   "transit": "ferry",
+   "radius": 7,
+   "upkeep": 0.2
+  },
+  "civic": true
+ },
+ "airport": {
+  "name": "Havalimanı",
+  "cost": {
+   "industry": 250,
+   "gold": 300
+  },
+  "months": 8,
+  "effects": {
+   "gold": 1.5
+  },
+  "requires_tech": "aviation",
+  "description": "Turizm ve iş seyahati: mutluluğa bağlı turizm geliri, ticaret talebi artar. Uçak gürültüsü çevresini rahatsız eder. Şehir başına bir tane.",
+  "plan": {
+   "size": 5,
+   "power": -8,
+   "water": -3,
+   "jobs": 4000,
+   "pollution": 0.45,
+   "radius": 6,
+   "upkeep": 2.0,
+   "unique": true
+  },
+  "civic": true
  }
 }
