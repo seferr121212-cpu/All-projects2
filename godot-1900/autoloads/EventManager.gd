@@ -72,9 +72,17 @@ func _start(ev: Dictionary, now: int) -> void:
 		choice_requested.emit(ev)
 
 
+## Oyuncuya özel karar penceresi (ör. barış teklifi). choices: [{label, text, action: Callable}]
+func ask_player(title: String, text: String, choices: Array) -> void:
+	choice_requested.emit({ "id": "ask", "title": title, "text": text, "choices": choices, "duration": 0 })
+
+
 ## Oyuncunun seçimi: bedeli öder ve yalnızca oyuncuya özel çarpanı ekler.
 func resolve_choice(ev: Dictionary, index: int) -> String:
 	var opt: Dictionary = ev["choices"][index]
+	if opt.has("action"):   # diplomatik teklifler gibi kalıcı etki bırakmayan seçimler
+		(opt["action"] as Callable).call()
+		return ""
 	var cost: Dictionary = opt.get("cost", {})
 	if not cost.is_empty() and not EconomyManager.spend(GameManager.PLAYER_ID, cost):
 		return "Yetersiz kaynak"

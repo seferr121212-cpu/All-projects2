@@ -8,6 +8,7 @@ signal province_selected(pid: int)
 const CITY_SCENE: PackedScene = preload("res://scenes/entities/City.tscn")
 const ARMY_SCENE: PackedScene = preload("res://scenes/entities/Army.tscn")
 const BORDER_OVERLAY: GDScript = preload("res://scenes/main/BorderOverlay.gd")
+const FLEET_LAYER: GDScript = preload("res://scenes/main/FleetLayer.gd")
 const CITY_COUNT: int = 10
 const ERA_TINTS: Array[Color] = [Color(1.0, 0.93, 0.80), Color(0.96, 0.95, 0.92), Color(0.93, 0.96, 1.0), Color(1.0, 1.0, 1.0)]
 const MAP_SIZE: Vector2 = Vector2(8000, 4800)
@@ -161,6 +162,15 @@ func _load_baked_map() -> bool:
 	_map_data = data
 	var order: Array = range(data["cities"].size())
 	order.shuffle()   # her oyunda devletler farklı yerlerde başlar
+	# Oyuncu her zaman kıyı şehrinden başlar (donanma ve deniz ticareti için).
+	var ports: Array = data.get("ports", [])
+	if not ports.is_empty() and ports[order[0]] == null:
+		for j: int in range(1, order.size()):
+			if ports[order[j]] != null:
+				var tmp: int = order[0]
+				order[0] = order[j]
+				order[j] = tmp
+				break
 	_city_of_map.resize(order.size())
 	for i: int in order.size():
 		var p: Array = data["cities"][order[i]]
@@ -214,12 +224,17 @@ func _spawn_cities() -> void:
 	TechManager.reset()
 	EventManager.reset()
 	MilitaryManager.reset()
+	FinanceManager.reset()
 	if not _map_data.is_empty():
 		BorderManager.setup(_map_data, _city_of_map)
+		NavalManager.setup(_map_data, _city_of_map)
 		_overlay = BORDER_OVERLAY.new()
 		_overlay.name = "Borders"
 		add_child(_overlay)
 		move_child(_overlay, _cities_root.get_index())
+		var fleets: Node2D = FLEET_LAYER.new()
+		fleets.name = "Fleets"
+		add_child(fleets)
 
 	for d: Dictionary in datas:
 		var city: City = CITY_SCENE.instantiate()

@@ -27,7 +27,8 @@ func _process(delta: float) -> void:
 	_bob += delta * 6.0
 	if _sprite and _sprite.texture:
 		var air: bool = _kind == "aircraft" or _kind == "drone"
-		var off: Vector2 = Art.ground_offset("unit_" + _kind, Vector2(0, -FOOT.get(_kind, 41.0)))
+		var off: Vector2 = Art.ground_offset("ship_frigate") if _kind == "transport" \
+				else Art.ground_offset("unit_" + _kind, Vector2(0, -FOOT.get(_kind, 41.0)))
 		_sprite.offset = off
 		_sprite.position = Vector2(0, -(22.0 if air and Art.meta("unit_" + _kind).is_empty() else 0.0) + sin(_bob) * (3.0 if air else 1.0))
 	queue_redraw()
@@ -66,9 +67,15 @@ func update_from(army: Dictionary) -> void:
 		if int(units.get(k, 0)) > 0:
 			kind = k
 			break
+	if army.get("at_sea", false):
+		kind = "transport"
 	if kind != _kind and _sprite:
 		_kind = kind
-		_sprite.texture = load("res://assets/sprites/unit_%s.png" % kind)
-		_sprite.scale = Vector2(UNIT_SCALE, UNIT_SCALE)
+		if kind == "transport":   # denizde: nakliye gemisi
+			_sprite.texture = load("res://assets/sprites/ship_frigate.png")
+			_sprite.scale = Vector2(0.36, 0.36)
+		else:
+			_sprite.texture = load("res://assets/sprites/unit_%s.png" % kind)
+			_sprite.scale = Vector2(UNIT_SCALE, UNIT_SCALE)
 	if _sprite:
 		_sprite.flip_h = _flip

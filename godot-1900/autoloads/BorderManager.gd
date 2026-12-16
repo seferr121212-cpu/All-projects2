@@ -220,7 +220,8 @@ func _pair(a: int, b: int) -> String:
 ## İlin istihbarat kapsaması (0 = kör).
 func coverage(pid: int) -> int:
 	var f: int = owner_of(pid)
-	var c: int = level(pid, "outpost") + 2 * level(pid, "radar") + 2 * level(pid, "surveil")
+	var c: int = level(pid, "outpost") + 2 * level(pid, "radar") + 2 * level(pid, "surveil") \
+			+ int(TechManager.bonus(f, "intel_add"))
 	for n: int in provinces[pid]["nb"]:
 		if owner_of(n) == f and level(n, "radar") > 0:
 			c += 1
@@ -487,18 +488,12 @@ func _on_month(_y: int, _m: int) -> void:
 			continue
 		var cap: float = 0.6 + 0.1 * _avg_level(f, g, "trench") + 0.1 * _avg_level(f, g, "bunker")
 		fr["entrench"] = minf(cap, float(fr["entrench"]) + float(STANCES[int(fr["stance"])]["entrench"]))
+	# Bakım altın oranlarına (bütçe) dahildir; hazine eksideyse cephelerde moral çöker.
 	for f: int in DiplomacyManager.alive_factions():
-		var cost: float = upkeep(f)
-		if cost > 0.0:
-			if EconomyManager.can_afford(f, { "gold": cost }):
-				EconomyManager.spend(f, { "gold": cost })
-			else:
-				# Maaş ödenemiyor: cephelerde moral çöker.
-				for key: String in fronts:
-					if int(key.split(">")[0]) == f:
-						fronts[key]["entrench"] = maxf(0.0, float(fronts[key]["entrench"]) - 0.1)
-				if f == GameManager.PLAYER_ID and GameManager.get_month() % 3 == 0:
-					GameManager.notify("Sınır birliklerinin maaşı ödenemiyor: mevzilenme düşüyor!", "bad")
+		if upkeep(f) > 0.0 and EconomyManager.faction_totals(f)["gold"] < 0.0:
+			for key: String in fronts:
+				if int(key.split(">")[0]) == f:
+					fronts[key]["entrench"] = maxf(0.0, float(fronts[key]["entrench"]) - 0.1)
 	_update_tension()
 	changed.emit()
 
@@ -676,11 +671,15 @@ func _border_battle(a: Dictionary, pid: int, f: int, g: int, detected: bool) -> 
 			land[u] = a["units"][u]
 	var att: float = MilitaryManager.power_attack(land, f) * terrain_mod \
 			+ MilitaryManager.power_attack(air, f) * maxf(0.2, 1.0 - 0.15 * aa)
+	if a.get("landing", false):
+		att *= NavalManager.landing_mult(f)
 	att *= _rng.randf_range(0.9, 1.1)
 	defense *= _rng.randf_range(0.9, 1.1)
 	var p: int = GameManager.PLAYER_ID
 	var involves: bool = f == p or g == p
 	var pname: String = provinces[pid]["name"]
+	var a_before: int = MilitaryManager.units_count(a["units"])
+	var d_before: int = MilitaryManager.units_count(fr["units"])
 	if att > defense:
 		# Sınır yarıldı: cephe dağılır, tahkimat hasar görür, ordu yoluna devam eder.
 		a["units"] = MilitaryManager._scale(a["units"], clampf(1.0 - 0.6 * defense / att, 0.3, 1.0))
@@ -690,6 +689,8 @@ func _border_battle(a: Dictionary, pid: int, f: int, g: int, detected: bool) -> 
 			if level(pid, t) > 0:
 				forts[pid][t] = level(pid, t) - 1
 		border_battle.emit(provinces[pid]["center"], false)
+		MilitaryManager.record_loss(f, a_before - MilitaryManager.units_count(a["units"]))
+		MilitaryManager.record_loss(g, d_before - MilitaryManager.units_count(fr["units"]))
 		if involves:
 			GameManager.notify("⚔ %s ordusu %s'da sınırı yardı!" % [DiplomacyManager.get_faction_name(f), pname],
 				"good" if f == p else "bad")
@@ -700,15 +701,22 @@ func _border_battle(a: Dictionary, pid: int, f: int, g: int, detected: bool) -> 
 		a["units"] = MilitaryManager._scale(a["units"], clampf(1.0 - 0.6 * (1.0 - ratio * 0.5), 0.0, 0.8))
 		fr["units"] = MilitaryManager._scale(fr["units"], clampf(1.0 - 0.3 * ratio, 0.5, 1.0))
 		border_battle.emit(provinces[pid]["center"], true)
+		MilitaryManager.record_loss(f, a_before - MilitaryManager.units_count(a["units"]))
+		MilitaryManager.record_loss(g, d_before - MilitaryManager.units_count(fr["units"]))
 		if involves:
 			GameManager.notify("⚔ %s saldırısı %s sınırında durduruldu, ordu geri çekiliyor." % [DiplomacyManager.get_faction_name(f), pname],
 				"good" if g == p else "bad")
 		var home: int = MilitaryManager._nearest_city(f, a["pos"])
+		var old_to: int = a["to"]
+		if a.get("landing", false):
+			home = NavalManager.base_city(f)
 		if a["units"].is_empty() or home < 0:
 			MilitaryManager._remove_army(a["id"])
 		else:
 			a["retreat"] = true
 			a["to"] = home
+			if a.get("landing", false) and NavalManager.ports.has(old_to) and NavalManager.ports.has(home):
+				a["path"] = [NavalManager.ports[old_to], NavalManager.ports[home]]
 	changed.emit()
 
 

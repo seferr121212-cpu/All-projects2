@@ -1,16 +1,16 @@
 # 1900'den Günümüze: Şehir Devletleri (Godot 4.7)
 
-Fazlar 1–5 oynanabilir prototip (görsel cila henüz yapılmadı).
+Fazlar 1–5 oynanabilir prototip; Blender görselleri, iller, sınır güvenliği, donanma, ekonomi ve yeni arayüz eklendi.
 
 - Çalıştır: Godot 4.7 ile `godot-1900/project.godot` dosyasını aç, F5.
 - **Kamera:** WASD / ok tuşları, fare tekerleği zoom. **Zaman:** `Boşluk` duraklat, 1x/2x/4x.
 - **Şehir:** sol tık seç (bilgi, inşaat, asker eğitimi). `Esc` seçimi/panelleri kapatır.
 - **Ordu:** kendi şehrini seç → sağ tık ile hedef şehre gönder (`Shift` = yarısı). Düşmana saldırmak için önce savaş ilan et.
 - **İl:** haritada boş bir yere sol tık → il paneli (arazi, komşular, istihbarat, tahkimat inşası).
-- **T** Teknoloji ağacı • **B** Sınır güvenliği • **F** Diplomasi (savaş/barış, ittifak, ticaret, casusluk, zafer durumu). Üst barda vergi oranı.
+- **Alt komuta çubuğu:** **E** Ekonomi • **T** Teknoloji • **K** Ordu & Donanma • **B** Sınır güvenliği • **F** Diplomasi. Paneller paragraf yerine kart, ikon, çubuk ve istatistik kutularıyla kurulur (`scripts/UIKit.gd`, `scenes/ui/BasePanel.gd`).
 - **Zafer:** Askeri (10 şehir), Ekonomik (12.000 altın + 3 ticaret rotası), Bilimsel (Füzyon Projesi), Diplomatik (5 müttefik). 2026'ya kadar kazanamazsan oyun biter.
 - Veri: `data/*.json` (ideolojiler, teknolojiler, binalar, birimler, tarihsel olaylar).
-- Autoload'lar: GameManager, EconomyManager, TechManager, EventManager, DiplomacyManager, MilitaryManager, BorderManager, AIController, VictoryManager, AudioManager.
+- Autoload'lar: GameManager, EconomyManager, TechManager, EventManager, DiplomacyManager, MilitaryManager, BorderManager, NavalManager, FinanceManager, AIController, VictoryManager, AudioManager.
 
 ## Görseller (gerçekçi arazi ve sprite'lar)
 
@@ -30,6 +30,29 @@ Harita 8000×4800 birim ve ~100 ile bölünmüştür (`data/map.json`, `assets/m
 - **Gerginlik ve olaylar:** ilişkiler ve sınır yığınağına göre değişir; kaçakçılık, sınır çatışması, mülteci akını, yakalanan casus.
 - Yapay zekâ da sınır ordusu kurar, duruş değiştirir ve tehdit altındaki sınırları tahkim eder.
 
+## Ordu ve donanma (`MilitaryManager.gd`, `NavalManager.gd`, panel **K**)
+
+- **Seferberlik:** Barış düzeni / Kısmi / Genel (Genel: savaşta ve Zorunlu Askerlik ile). İşgücü ve sanayi artar; altın, gıda ve istikrar düşer.
+- **Terhis (sivilleştirme):** şehir panelinin Ordu sekmesinde her birlik türü için "Terhis" — işgücünün %70'i ve nüfus geri döner, bakım düşer.
+- **Bakım ve yorgunluk:** her birlik ve gemi aylık altın bakımı ister. Kayıplar ve uzun savaşlar **savaş yorgunluğunu** artırır; yorgun taraf istikrar kaybeder ve barışa yanaşır (yapay zekâ oyuncuya da barış teklif eder).
+- **Donanma:** kıyı şehrinde **Liman** gerekir. 6 gemi: Kruvazör, Dretnot Zırhlısı, Muhrip, Denizaltı, Uçak Gemisi, Füzeli Kruvazör (teknolojiyle açılır). Görevler: Limanda (kıyı savunması), Ticaret Koruma, Abluka, Ticaret Akını, Çıkarma Desteği. Filolar haritada limanlarında/hedef açığında görünür.
+- **Deniz ticareti:** iki tarafın da limanı varsa ticaret rotası deniz yolu olur (gelir ×1.4, Konteynerleşme ile daha fazla); abluka altında ×0.3, akınlar altın çalar.
+- **Çıkarma:** deniz hâkimiyeti + Çıkarma Desteği görevi varken ordular denizden düşman kıyı şehrine gider (denizde nakliye gemisi olarak görünür); çıkarma saldırısı ×0.85 (uçak gemisiyle ×1.0).
+- Oyuncu her zaman kıyı şehrinden başlar.
+
+## Ekonomi (`FinanceManager.gd`, panel **E**)
+
+- **Bütçe:** gelir kalemleri (vergi, pazar/üretim, ticaret rotaları, silah ihracatı) ve giderler (ordu, donanma, sınır birlikleri, faiz) çubuklarla; net bütçe ve vergi oranı.
+- **Piyasa:** gıda, sanayi ve bilim alınıp satılır; her işlem fiyatı oynatır, fiyatlar zamanla tabana döner.
+- **Ekonomi politikası:** Karma, Serbest Piyasa, Devletçilik, Sosyal Devlet, Savaş Ekonomisi (yalnız savaşta); 12 ayda bir değiştirilebilir.
+- **Kredi:** limit aylık brüt gelirin 20 katı, aylık %1.5 faiz (Merkez Bankacılığı yarıya indirir). Hazine eksiye düşerse acil kredi çekilir; kredi de yoksa **iflas**: birlikler firar eder, istikrar düşer.
+
+## Teknoloji (panel **T**)
+
+- Çağ sekmeleri, kategori filtresi (Ekonomi / Askeri / Deniz / Bilim), her teknolojide açtığı bina/birlik/gemi ikonları ve bilim çubuğu.
+- **Araştırma kuyruğu:** en fazla 5 teknoloji; eksik gereksinimler otomatik eklenir, bilim yettikçe sırayla araştırılır (gelecek çağlar da kuyruğa alınabilir).
+- Yeni teknolojiler: Dretnot, Zorunlu Askerlik, Denizaltı Harbi, Deniz Havacılığı, Merkez Bankacılığı, Lojistik, Güdümlü Füzeler, Konteynerleşme, Sonar, Uydular.
+
 ## Ses ve içerik
 - `autoloads/AudioManager.gd`: ses dosyası kullanmadan kodla üretilen efektler ve çağa göre değişen döngüsel müzik. **M** tuşu sesi kapatır/açar.
 - Yeni birimler: Topçu, Mekanize Piyade, Füze Bataryası. Yeni binalar: Liman, Banka, Hastane, Silah Fabrikası. Yeni teknoloji: Topçu Birlikleri.
@@ -42,7 +65,7 @@ Blender'ın Python modülü (`pip install bpy`, Python 3.13) yeterlidir:
 
 ```bash
 python tools/blender/make_map.py <proje_kökü> 1.0 20        # assets/map/world_*.jpg, provinces.png + data/map.json  (~30 dk, 4 çekirdek)
-python tools/blender/make_sprites.py <proje_kökü> all 48    # assets/sprites, assets/icons + data/sprites.json
+python tools/blender/make_sprites.py <proje_kökü> all 48    # assets/sprites, assets/icons + data/sprites.json (yalnız gemi/tahkimat/diğer ikonlar: extra)
 ```
 
 - **Harita:** sabit, el yapımı görünümlü kıta: dağlar, nehirler, göller, ~77 bin ağaçlık ormanlar, şehir çevresinde tarlalar ve şehirleri bağlayan toprak yollar. 2×2 döşeme + geniş arka plan olarak render edilir; il sınırları (bükülmüş Voronoi, ~100 il) aynı betikte üretilir. Şehir konumları `data/map.json`'dan gelir, her oyunda devletlere karışık dağıtılır. Dosya yoksa eski gürültü tabanlı shader arazi kullanılır.

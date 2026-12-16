@@ -38,6 +38,7 @@ var ideologies: Dictionary = {}
 var tech_tree: Dictionary = {}
 var buildings: Dictionary = {}
 var units: Dictionary = {}
+var ships: Dictionary = {}
 var events: Array = []
 
 var _last_month_index: int = 0
@@ -48,6 +49,7 @@ func _ready() -> void:
 	tech_tree = _load_json("res://data/tech_tree.json")
 	buildings = _load_json("res://data/buildings.json")
 	units = _load_json("res://data/units.json")
+	ships = _load_json("res://data/ships.json")
 	events = _load_json("res://data/events.json").get("events", [])
 
 

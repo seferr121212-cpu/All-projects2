@@ -1,114 +1,141 @@
-extends PanelContainer
-## Teknoloji ağacı paneli: çağlara göre listelenir, Bilim stoğu harcanarak araştırılır.
+extends BasePanel
+## Teknoloji [T]: çağ sekmeleri, kategori renkli teknoloji kartları (maliyet çubuğu, açtığı
+## bina/birlik/gemi ikonları), araştır / kuyruğa ekle ve araştırma kuyruğu şeridi.
 
-var _content: VBoxContainer
-var _status: Label
-var _signature: String = ""
-var _timer: float = 0.0
+var _filter: String = ""
 
 
 func _ready() -> void:
-	var margin: MarginContainer = MarginContainer.new()
-	for side: String in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 14)
-	add_child(margin)
-	var vbox: VBoxContainer = VBoxContainer.new()
-	margin.add_child(vbox)
-	var header: HBoxContainer = HBoxContainer.new()
-	vbox.add_child(header)
-	var title: Label = Label.new()
-	title.text = "Teknoloji Ağacı"
-	title.add_theme_font_size_override("font_size", 22)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header.add_child(title)
-	_status = Label.new()
-	header.add_child(_status)
-	var close: Button = Button.new()
-	close.text = "✕"
-	close.pressed.connect(func() -> void: visible = false)
-	header.add_child(close)
-	var scroll: ScrollContainer = ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	vbox.add_child(scroll)
-	_content = VBoxContainer.new()
-	_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_content.add_theme_constant_override("separation", 4)
-	scroll.add_child(_content)
+	var tabs: Array = []
+	for e: Dictionary in TechManager.eras:
+		tabs.append("%s (%d)" % [e["name"], int(e["start_year"])])
+	_setup("Teknoloji", "r_science", 1000, 620, tabs)
+	TechManager.tech_researched.connect(func(f: int, _t: String) -> void:
+		if visible and f == GameManager.PLAYER_ID:
+			redraw())
 
 
 func toggle() -> void:
 	visible = not visible
 	if visible:
-		_signature = ""
-		_refresh()
+		show_tab(TechManager.get_era_index())
 
 
-func _process(delta: float) -> void:
-	if not visible:
-		return
-	_timer += delta
-	if _timer > 0.3:
-		_timer = 0.0
-		_refresh()
-
-
-func _refresh() -> void:
+func _signature() -> String:
 	var p: int = GameManager.PLAYER_ID
-	var science: float = EconomyManager.faction_totals(p)["science"]
-	_status.text = "🔬 Bilim: %d   " % int(science)
-	var sig: String = str(TechManager.get_era_index())
-	for id: String in TechManager.techs:
-		var ok: String = TechManager.availability(p, id)
-		sig += "%s%d" % [ok.left(1), 1 if ok == "" and science >= TechManager.cost(p, id) else 0]
-	if sig == _signature:
-		return
-	_signature = sig
-	for child: Node in _content.get_children():
-		child.queue_free()
-	for i: int in TechManager.eras.size():
-		var era: Dictionary = TechManager.eras[i]
-		var head: Label = Label.new()
-		head.text = "%s  (%d'den itibaren)" % [era["name"], int(era["start_year"])]
-		head.add_theme_font_size_override("font_size", 18)
-		head.add_theme_color_override("font_color", Color("fbbf24") if i <= TechManager.get_era_index() else Color("6b7280"))
-		_content.add_child(head)
-		for t: Dictionary in era["techs"]:
-			_content.add_child(_make_row(t, science))
+	return "%d|%d|%s|%s|%d" % [TechManager.researched_count(p), roundi(EconomyManager.faction_totals(p)["science"] / 10.0),
+		",".join(TechManager.queue), _filter, TechManager.get_era_index()]
 
 
-func _make_row(t: Dictionary, science: float) -> Control:
+func _build(b: VBoxContainer) -> void:
 	var p: int = GameManager.PLAYER_ID
-	var row: HBoxContainer = HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	var info: Label = Label.new()
-	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	info.text = "%s — %s" % [t["name"], t["description"]]
-	row.add_child(info)
-	var err: String = TechManager.availability(p, t["id"])
-	if err == "Araştırıldı":
-		info.add_theme_color_override("font_color", Color("4ade80"))
-		var done: Label = Label.new()
-		done.text = "✓"
-		row.add_child(done)
-	else:
-		var btn: Button = Button.new()
-		var cost: int = TechManager.cost(p, t["id"])
-		btn.text = "%d 🔬" % cost
-		btn.custom_minimum_size = Vector2(96, 0)
-		if err != "":
-			btn.disabled = true
-			btn.tooltip_text = err
-			info.add_theme_color_override("font_color", Color("6b7280"))
-		elif science < cost:
-			btn.disabled = true
-			btn.tooltip_text = "Yetersiz Bilim"
-		btn.pressed.connect(func() -> void:
-			var res: String = TechManager.research(p, t["id"])
-			if res != "":
-				GameManager.notify(res, "bad")
-			_signature = ""
-			_refresh())
-		row.add_child(btn)
-	return row
+	var sci: float = EconomyManager.faction_totals(p)["science"]
+	var top: HBoxContainer = HBoxContainer.new()
+	top.add_theme_constant_override("separation", 8)
+	b.add_child(top)
+	var g: GridContainer = UIKit.grid(top, 3)
+	g.size_flags_stretch_ratio = 1.4
+	UIKit.stat(g, "r_science", "BİLİM STOĞU", "%s  (%+.1f/ay)" % [UIKit.fmt(sci), EconomyManager.faction_rates(p)["science"]], UIKit.RES_COLORS["science"])
+	UIKit.stat(g, "", "ARAŞTIRILAN", "%d / %d" % [TechManager.researched_count(p), TechManager.techs.size()])
+	UIKit.stat(g, "", "ÇAĞ", TechManager.get_era_name(), UIKit.WARN)
+	# Kategori filtresi
+	var keys: Array = [""]
+	var names: Array = ["Tümü"]
+	for k: String in TechManager.CATEGORIES:
+		keys.append(k)
+		names.append(TechManager.CATEGORIES[k]["name"])
+	UIKit.segmented(b, names, keys.find(_filter), func(i: int) -> void:
+		_filter = keys[i]
+		redraw())
+	_queue_strip(b, p)
+	var era: Dictionary = TechManager.eras[_tab] if _tab < TechManager.eras.size() else {}
+	if era.is_empty():
+		return
+	if _tab > TechManager.get_era_index():
+		UIKit.hint(b, "Bu çağ %d yılında açılır. Teknolojileri şimdiden kuyruğa ekleyebilirsin; zamanı gelince otomatik araştırılır." % int(era["start_year"]))
+	var grid: GridContainer = UIKit.grid(b, 3, 8)
+	for t: Dictionary in era["techs"]:
+		if _filter != "" and String(t.get("category", "")) != _filter:
+			continue
+		_tech_card(grid, p, t, sci)
+
+
+func _queue_strip(b: VBoxContainer, p: int) -> void:
+	var c: VBoxContainer = UIKit.card(b, "Araştırma kuyruğu (%d/5)" % TechManager.queue.size(), Color("a78bfa"))
+	if TechManager.queue.is_empty():
+		UIKit.hint(c, "Boş. Bir teknolojide \"Kuyruğa ekle\" dersen eksik gereksinimleriyle birlikte sıraya girer; bilim yettikçe sırayla araştırılır.")
+		return
+	var h: HFlowContainer = HFlowContainer.new()
+	h.add_theme_constant_override("h_separation", 6)
+	c.add_child(h)
+	for i: int in TechManager.queue.size():
+		var id: String = TechManager.queue[i]
+		var t: Dictionary = TechManager.techs[id]
+		var col: Color = TechManager.CATEGORIES.get(t.get("category", ""), { "color": UIKit.DIM })["color"]
+		var pr: float = TechManager.progress(p, id)
+		var v: VBoxContainer = VBoxContainer.new()
+		v.custom_minimum_size.x = 150
+		h.add_child(v)
+		UIKit.label(v, "%d. %s" % [i + 1, t["name"]], 13, col.lightened(0.2))
+		var av: String = TechManager.availability(p, id)
+		UIKit.bar(v, pr, col, av if av != "" else "%d / %d" % [mini(roundi(pr * TechManager.cost(p, id)), TechManager.cost(p, id)), TechManager.cost(p, id)], 14)
+		UIKit.button(v, "✕ Çıkar", func() -> String:
+			TechManager.queue.erase(id)
+			redraw()
+			return "")
+
+
+func _tech_card(parent: Node, p: int, t: Dictionary, sci: float) -> void:
+	var id: String = t["id"]
+	var cat: Dictionary = TechManager.CATEGORIES.get(t.get("category", ""), { "name": "", "color": UIKit.DIM })
+	var col: Color = cat["color"]
+	var done: bool = TechManager.has(p, id)
+	var av: String = TechManager.availability(p, id)
+	var c: VBoxContainer = UIKit.card(parent, "", col)
+	var pc: PanelContainer = c.get_parent()
+	pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if done:
+		pc.add_theme_stylebox_override("panel", UITheme.box(Color("15291f"), 8, UIKit.GOOD, 1, 10, 8))
+	elif av != "":
+		pc.modulate = Color(1, 1, 1, 0.78)
+	var head: HBoxContainer = HBoxContainer.new()
+	c.add_child(head)
+	var n: Label = UIKit.label(head, ("✔ " if done else "") + String(t["name"]), 15, Color.WHITE if not done else UIKit.GOOD)
+	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UIKit.chip(head, cat["name"], col)
+	UIKit.label(c, String(t["description"]), 12, UIKit.DIM, true)
+	# Açtıkları
+	var unlocks: HFlowContainer = HFlowContainer.new()
+	unlocks.add_theme_constant_override("h_separation", 4)
+	c.add_child(unlocks)
+	for bid: String in t.get("unlock_buildings", []):
+		UIKit.badge_icon(unlocks, "b_" + bid, 1, "Bina: " + String(GameManager.buildings[bid]["name"]), 38)
+	for uid: String in t.get("unlock_units", []):
+		UIKit.badge_icon(unlocks, "unit_" + uid, 1, "Birlik: " + String(GameManager.units[uid]["name"]), 38)
+	for sid: String in t.get("unlock_ships", []):
+		UIKit.badge_icon(unlocks, "ship_" + sid, 1, "Gemi: " + String(GameManager.ships[sid]["name"]), 38)
+	if not t["requires"].is_empty():
+		var rq: PackedStringArray = []
+		for r: String in t["requires"]:
+			rq.append(("✔" if TechManager.has(p, r) else "✗") + " " + String(TechManager.techs[r]["name"]))
+		UIKit.label(c, "Gerekli: " + ", ".join(rq), 11, UIKit.DIM, true)
+	if done:
+		return
+	var cost: int = TechManager.cost(p, id)
+	UIKit.bar(c, sci / maxf(1.0, cost), UIKit.RES_COLORS["science"], "%s / %d bilim" % [UIKit.fmt(minf(sci, cost)), cost], 14)
+	var bh: HBoxContainer = HBoxContainer.new()
+	bh.add_theme_constant_override("separation", 4)
+	c.add_child(bh)
+	if av == "":
+		var rb: Button = UIKit.button(bh, "Araştır", func() -> String:
+			var e: String = TechManager.research(p, id)
+			redraw()
+			return e, "", "r_science")
+		rb.disabled = sci < cost
+	elif not av.begins_with("Gerekli"):
+		UIKit.label(bh, av, 12, UIKit.WARN)
+	var queued: bool = TechManager.queue.has(id)
+	UIKit.button(bh, "Kuyruktan çıkar" if queued else "Kuyruğa ekle", func() -> String:
+		var e: String = TechManager.enqueue(id)
+		redraw()
+		return e)

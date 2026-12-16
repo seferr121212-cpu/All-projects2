@@ -312,8 +312,31 @@ def make_provinces():
         import imageio
         imageio.imwrite(os.path.join(OUT, "provinces.png"), img)
     print("provinces:", P)
-    return {"cities": CITIES, "world": list(WORLD), "provinces": provs,
+    return {"cities": CITIES, "world": list(WORLD), "provinces": provs, "ports": find_ports(img, X0, Y0, CELL),
             "grid": {"file": "provinces.png", "origin": [X0, Y0], "cell": CELL}}
+
+
+def find_ports(img, X0, Y0, CELL, max_dist=1300.0, out=170.0):
+    """Her şehir için okyanusa (en büyük su kütlesi) en yakın kıyı noktası; yoksa None."""
+    from scipy import ndimage
+    lab, n = ndimage.label(img == 255)
+    if n == 0:
+        return [None] * len(CITIES)
+    sizes = ndimage.sum(np.ones_like(lab), lab, range(1, n + 1))
+    ocean = lab == (int(np.argmax(sizes)) + 1)
+    ys, xs = np.where(ocean)
+    ports = []
+    for (x, y) in CITIES:
+        gx, gy = (x - X0) / CELL, (y - Y0) / CELL
+        d = np.hypot(xs - gx, ys - gy)
+        i = int(np.argmin(d))
+        if d[i] * CELL > max_dist:
+            ports.append(None)
+            continue
+        px, py = xs[i] * CELL + X0, ys[i] * CELL + Y0
+        v = np.array([px - x, py - y]); v /= max(1e-6, np.linalg.norm(v))
+        ports.append([round(float(px + v[0] * out)), round(float(py + v[1] * out))])
+    return ports
 
 
 MAP_META = make_provinces()

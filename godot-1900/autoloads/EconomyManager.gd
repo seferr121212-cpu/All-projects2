@@ -96,6 +96,10 @@ func slots(c: Dictionary) -> int:
 	return mini(3 + int(c["pop"] / 150000.0), 14)
 
 
+func manpower_cap(c: Dictionary) -> float:
+	return c["pop"] / 1000.0 * MANPOWER_CAP_PER_K * MilitaryManager.mob(c["owner"], "cap")
+
+
 func pop_cap(c: Dictionary) -> float:
 	var farms: int = c["buildings"].get("farm", 0)
 	return minf(BASE_POP_CAP + farms * POP_CAP_PER_FARM, MAX_POP_CAP)
@@ -187,12 +191,14 @@ func _compute_rates(id: int) -> Dictionary:
 	var gm: Node = GameManager
 
 	var food_prod: float = (base["food"] + bsum["food"] * eff) \
-		* gm.get_ideology_modifier(ideo, "agriculture") * (1.0 + TechManager.bonus(f, "food_mult")) * ai_mult * unrest
+		* gm.get_ideology_modifier(ideo, "agriculture") * (1.0 + TechManager.bonus(f, "food_mult")) * ai_mult * unrest \
+		* FinanceManager.policy_mult(f, "food") * MilitaryManager.mob(f, "food") * NavalManager.blockade_mult(id, "food")
 	var consumption: float = pop_k * FOOD_PER_K
 
 	var industry: float = (base["industry"] + bsum["industry"] * eff) \
 		* gm.get_ideology_modifier(ideo, "industry") * (1.0 + TechManager.bonus(f, "industry_mult")) \
-		* EventManager.mult("industry_mult", f) * ai_mult * unrest
+		* EventManager.mult("industry_mult", f) * ai_mult * unrest \
+		* FinanceManager.policy_mult(f, "industry") * MilitaryManager.mob(f, "industry")
 	if c["sabotage_until"] > gm.total_months():
 		industry *= 0.4
 
@@ -201,23 +207,33 @@ func _compute_rates(id: int) -> Dictionary:
 		* (1.0 + TechManager.bonus(f, "gold_mult")) * ai_mult
 	if c["specialty"] == "oil":
 		trade_gold *= EventManager.mult("oil_gold_mult", f)
-	if id == DiplomacyManager.main_city(f):
-		trade_gold += DiplomacyManager.route_income(f)
-	trade_gold *= EventManager.mult("trade_mult", f) * unrest
+	trade_gold *= FinanceManager.policy_mult(f, "gold") * MilitaryManager.mob(f, "gold") * NavalManager.blockade_mult(id, "gold")
+	var route_gold: float = 0.0
+	var is_main: bool = id == DiplomacyManager.main_city(f)
+	if is_main:
+		route_gold = DiplomacyManager.route_income(f)
+	var tm: float = EventManager.mult("trade_mult", f) * unrest
+	trade_gold *= tm
+	route_gold *= tm
 	var factories: int = int(c["buildings"].get("factory", 0)) + int(c["buildings"].get("mega_factory", 0))
 	var arms: float = factories * EventManager.add("arms_gold_per_factory", f)
 	var tax: float = pop_k * TAX_PER_K * float(TAX_LEVELS[tax_levels.get(f, 1)]["mult"]) * unrest
 
 	var science: float = (base["science"] + bsum["science"] * eff) \
-		* gm.get_ideology_modifier(ideo, "science") * (1.0 + TechManager.bonus(f, "science_mult")) * ai_mult * unrest
+		* gm.get_ideology_modifier(ideo, "science") * (1.0 + TechManager.bonus(f, "science_mult")) * ai_mult * unrest \
+		* FinanceManager.policy_mult(f, "science")
 
 	var manpower: float = pop_k * MANPOWER_PER_K + bsum["manpower"] * eff
 	if ideo == "authoritarian":
 		manpower *= 1.5
+	manpower *= FinanceManager.policy_mult(f, "manpower") * MilitaryManager.mob(f, "manpower") \
+		* (1.0 + TechManager.bonus(f, "manpower_mult"))
+	var expense: float = FinanceManager.total_expense(f) if is_main else 0.0
 
 	return {
 		"food": food_prod - consumption, "food_gross": food_prod, "consumption": consumption,
-		"industry": industry, "gold": trade_gold + tax + arms, "tax": tax,
+		"industry": industry, "gold": trade_gold + route_gold + tax + arms - expense, "tax": tax,
+		"prod_gold": trade_gold, "route_gold": route_gold, "arms": arms, "expense": expense,
 		"science": science, "manpower": manpower, "efficiency": eff,
 	}
 
@@ -237,6 +253,8 @@ func can_build(city_id: int, bid: String) -> String:
 	var f: int = c["owner"]
 	if not TechManager.is_building_unlocked(f, bid):
 		return "Teknoloji gerekli"
+	if GameManager.buildings[bid].get("requires_coast", false) and not NavalManager.is_coastal(city_id):
+		return "Yalnız kıyı şehri"
 	if building_count(c) + c["queue"].size() >= slots(c):
 		return "Boş alan yok"
 	if c["queue"].size() >= MAX_QUEUE:
@@ -284,7 +302,7 @@ func _process(delta: float) -> void:
 		stock["gold"] += r["gold"] * dt
 		stock["science"] += r["science"] * dt
 		c["starving"] = stock["food"] <= 0.0 and r["food"] < 0.0
-		c["manpower"] = minf(c["pop"] / 1000.0 * MANPOWER_CAP_PER_K, c["manpower"] + r["manpower"] * dt)
+		c["manpower"] = minf(maxf(manpower_cap(c), c["manpower"]), c["manpower"] + r["manpower"] * dt)
 	_emit_timer += delta
 	if _emit_timer >= EMIT_INTERVAL:
 		_emit_timer = 0.0
@@ -330,6 +348,8 @@ func _month_city(id: int) -> void:
 	if c["starving"]:
 		target -= 12.0
 	target += EventManager.add("stability_add", f)
+	target += FinanceManager.policy_stability(f) + MilitaryManager.mob(f, "stability")
+	target -= MilitaryManager.get_exhaustion(f) * 0.12
 	c["stability"] = move_toward(c["stability"], clampf(target, 0.0, 100.0), 2.0)
 
 	var is_player: bool = f == GameManager.PLAYER_ID

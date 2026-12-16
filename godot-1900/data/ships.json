@@ -1,0 +1,8 @@
+{
+ "frigate": {"name": "Kruvazör", "attack": 10, "defense": 10, "asw": 0.4, "raid": 0.5, "cost": {"manpower": 4, "industry": 40, "gold": 30}, "months": 4, "requires_tech": "", "description": "Erken dönem genel amaçlı savaş gemisi; ticaret akını ve korumasında iş görür."},
+ "destroyer": {"name": "Muhrip", "attack": 14, "defense": 12, "asw": 1.0, "raid": 0.3, "cost": {"manpower": 4, "industry": 55, "gold": 40}, "months": 3, "requires_tech": "steam_power", "description": "Hızlı eskort; denizaltı avcısı (denizaltılara karşı güçlü)."},
+ "dreadnought": {"name": "Dretnot Zırhlısı", "attack": 36, "defense": 40, "asw": 0.0, "raid": 0.1, "cost": {"manpower": 10, "industry": 160, "gold": 120}, "months": 8, "requires_tech": "dreadnought", "description": "Ağır top zırhlısı; deniz hâkimiyetinin belkemiği."},
+ "submarine": {"name": "Denizaltı", "attack": 24, "defense": 6, "asw": 0.0, "raid": 1.4, "stealth": true, "cost": {"manpower": 4, "industry": 70, "gold": 60}, "months": 5, "requires_tech": "submarine_warfare", "description": "Gizli ticaret akıncısı; muhrip/sonar olmayan filolar onu zor bulur."},
+ "carrier": {"name": "Uçak Gemisi", "attack": 70, "defense": 30, "asw": 0.5, "raid": 0.6, "cost": {"manpower": 12, "industry": 300, "gold": 260}, "months": 10, "requires_tech": "naval_aviation", "description": "Deniz uçaklarıyla uzaktan vurur; çıkarmalara hava desteği (+%15)."},
+ "missile_cruiser": {"name": "Füze Kruvazörü", "attack": 90, "defense": 60, "asw": 0.8, "raid": 0.4, "cost": {"manpower": 8, "industry": 320, "gold": 300}, "months": 8, "requires_tech": "guided_missiles", "description": "Güdümlü füzeler ve hava savunması; modern filonun çekirdeği."}
+}

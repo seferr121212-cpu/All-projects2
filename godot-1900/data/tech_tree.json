@@ -15,7 +15,9 @@
      },
      "unlock_buildings": [],
      "unlock_units": [],
-     "description": "+%15 Sanayi"
+     "description": "+%15 Sanayi",
+     "category": "economy",
+     "unlock_ships": []
     },
     {
      "id": "railways",
@@ -31,7 +33,9 @@
       "bank"
      ],
      "unlock_units": [],
-     "description": "Ticaret rotaları kurulabilir, +%10 ticaret geliri"
+     "description": "Ticaret rotaları kurulabilir, +%10 ticaret geliri",
+     "category": "economy",
+     "unlock_ships": []
     },
     {
      "id": "cavalry_tactics",
@@ -43,7 +47,9 @@
      "unlock_units": [
       "cavalry"
      ],
-     "description": "Süvari birliği"
+     "description": "Süvari birliği",
+     "category": "military",
+     "unlock_ships": []
     },
     {
      "id": "mechanized_farming",
@@ -57,7 +63,9 @@
      },
      "unlock_buildings": [],
      "unlock_units": [],
-     "description": "+%25 Gıda"
+     "description": "+%25 Gıda",
+     "category": "economy",
+     "unlock_ships": []
     },
     {
      "id": "artillery_corps",
@@ -71,7 +79,38 @@
      "unlock_units": [
       "artillery"
      ],
-     "description": "Topçu birliği"
+     "description": "Topçu birliği",
+     "category": "military",
+     "unlock_ships": []
+    },
+    {
+     "id": "dreadnought",
+     "name": "Dretnot Zırhlıları",
+     "cost": 180,
+     "requires": [
+      "steam_power"
+     ],
+     "effects": {},
+     "unlock_buildings": [],
+     "unlock_units": [],
+     "unlock_ships": [
+      "dreadnought"
+     ],
+     "description": "Dretnot zırhlısı inşa edilebilir",
+     "category": "naval"
+    },
+    {
+     "id": "conscription",
+     "name": "Zorunlu Askerlik",
+     "cost": 120,
+     "requires": [],
+     "effects": {
+      "manpower_mult": 0.15
+     },
+     "unlock_buildings": [],
+     "unlock_units": [],
+     "description": "+%15 İşgücü, Genel Seferberlik ilan edilebilir",
+     "category": "military"
     }
    ]
   },
@@ -96,7 +135,9 @@
      "unlock_units": [
       "tank"
      ],
-     "description": "Tank, +%15 Sanayi"
+     "description": "Tank, +%15 Sanayi",
+     "category": "military",
+     "unlock_ships": []
     },
     {
      "id": "aviation",
@@ -110,7 +151,9 @@
      "unlock_units": [
       "aircraft"
      ],
-     "description": "Savaş uçağı"
+     "description": "Savaş uçağı",
+     "category": "military",
+     "unlock_ships": []
     },
     {
      "id": "radio",
@@ -127,7 +170,9 @@
       "hospital"
      ],
      "unlock_units": [],
-     "description": "+%10 Bilim, +%10 Savunma"
+     "description": "+%10 Bilim, +%10 Savunma",
+     "category": "science",
+     "unlock_ships": []
     },
     {
      "id": "mass_production",
@@ -145,7 +190,72 @@
      "unlock_units": [
       "mech"
      ],
-     "description": "Büyük Fabrika, +%20 Sanayi"
+     "description": "Büyük Fabrika, +%20 Sanayi",
+     "category": "economy",
+     "unlock_ships": []
+    },
+    {
+     "id": "submarine_warfare",
+     "name": "Denizaltı Harbi",
+     "cost": 320,
+     "requires": [
+      "internal_combustion"
+     ],
+     "effects": {},
+     "unlock_buildings": [],
+     "unlock_units": [],
+     "unlock_ships": [
+      "submarine"
+     ],
+     "description": "Denizaltı inşa edilebilir (ticaret akını)",
+     "category": "naval"
+    },
+    {
+     "id": "naval_aviation",
+     "name": "Deniz Havacılığı",
+     "cost": 420,
+     "requires": [
+      "aviation"
+     ],
+     "effects": {},
+     "unlock_buildings": [],
+     "unlock_units": [],
+     "unlock_ships": [
+      "carrier"
+     ],
+     "description": "Uçak gemisi inşa edilebilir",
+     "category": "naval"
+    },
+    {
+     "id": "central_banking",
+     "name": "Merkez Bankacılığı",
+     "cost": 280,
+     "requires": [
+      "railways"
+     ],
+     "effects": {
+      "gold_mult": 0.05,
+      "interest_mult": -0.5
+     },
+     "unlock_buildings": [],
+     "unlock_units": [],
+     "description": "Kredi faizi yarıya iner, +%5 Altın",
+     "category": "economy"
+    },
+    {
+     "id": "logistics",
+     "name": "Lojistik",
+     "cost": 300,
+     "requires": [
+      "internal_combustion"
+     ],
+     "effects": {
+      "upkeep_mult": -0.25
+     },
+     "unlock_buildings": [],
+     "unlock_units": [],
+     "description": "Ordu ve donanma bakımı −%25",
+     "category": "military"
     }
    ]
   },
@@ -168,7 +278,9 @@
       "power_plant"
      ],
      "unlock_units": [],
-     "description": "Nükleer Santral (petrol krizine bağışıklık)"
+     "description": "Nükleer Santral (petrol krizine bağışıklık)",
+     "category": "science",
+     "unlock_ships": []
     },
     {
      "id": "electronics",
@@ -184,7 +296,9 @@
       "research_lab"
      ],
      "unlock_units": [],
-     "description": "Araştırma Laboratuvarı, +%15 Bilim"
+     "description": "Araştırma Laboratuvarı, +%15 Bilim",
+     "category": "science",
+     "unlock_ships": []
     },
     {
      "id": "espionage",
@@ -196,7 +310,9 @@
      "effects": {},
      "unlock_buildings": [],
      "unlock_units": [],
-     "description": "Casusluk operasyonları (Diplomasi paneli)"
+     "description": "Casusluk operasyonları (Diplomasi paneli)",
+     "category": "military",
+     "unlock_ships": []
     },
     {
      "id": "rocketry",
@@ -212,7 +328,56 @@
      "unlock_units": [
       "missile"
      ],
-     "description": "+%10 Saldırı gücü"
+     "description": "+%10 Saldırı gücü",
+     "category": "military",
+     "unlock_ships": []
+    },
+    {
+     "id": "guided_missiles",
+     "name": "Güdümlü Füzeler",
+     "cost": 900,
+     "requires": [
+      "rocketry",
+      "electronics"
+     ],
+     "effects": {},
+     "unlock_buildings": [],
+     "unlock_units": [],
+     "unlock_ships": [
+      "missile_cruiser"
+     ],
+     "description": "Füze kruvazörü inşa edilebilir",
+     "category": "naval"
+    },
+    {
+     "id": "containerization",
+     "name": "Konteyner Taşımacılığı",
+     "cost": 750,
+     "requires": [
+      "electronics"
+     ],
+     "effects": {
+      "sea_trade_mult": 0.5
+     },
+     "unlock_buildings": [],
+     "unlock_units": [],
+     "description": "Deniz ticareti geliri +%50",
+     "category": "economy"
+    },
+    {
+     "id": "sonar",
+     "name": "Sonar",
+     "cost": 650,
+     "requires": [
+      "electronics"
+     ],
+     "effects": {
+      "asw_mult": 0.6
+     },
+     "unlock_buildings": [],
+     "unlock_units": [],
+     "description": "Filonun denizaltı avlama gücü +%60",
+     "category": "naval"
     }
    ]
   },
@@ -235,7 +400,9 @@
       "data_center"
      ],
      "unlock_units": [],
-     "description": "Veri Merkezi, +%20 Bilim"
+     "description": "Veri Merkezi, +%20 Bilim",
+     "category": "science",
+     "unlock_ships": []
     },
     {
      "id": "drones",
@@ -250,7 +417,9 @@
      "unlock_units": [
       "drone"
      ],
-     "description": "İHA birimi"
+     "description": "İHA birimi",
+     "category": "military",
+     "unlock_ships": []
     },
     {
      "id": "renewable_energy",
@@ -264,7 +433,9 @@
       "solar_farm"
      ],
      "unlock_units": [],
-     "description": "Güneş Çiftliği (petrol krizine bağışıklık)"
+     "description": "Güneş Çiftliği (petrol krizine bağışıklık)",
+     "category": "economy",
+     "unlock_ships": []
     },
     {
      "id": "ai_economy",
@@ -280,7 +451,9 @@
       "finance_center"
      ],
      "unlock_units": [],
-     "description": "Finans Merkezi, +%25 ticaret geliri"
+     "description": "Finans Merkezi, +%25 ticaret geliri",
+     "category": "economy",
+     "unlock_ships": []
     },
     {
      "id": "fusion_project",
@@ -295,7 +468,24 @@
      "unlock_buildings": [],
      "unlock_units": [],
      "description": "BİLİMSEL ZAFER: projeyi tamamla!",
-     "victory": true
+     "victory": true,
+     "category": "science",
+     "unlock_ships": []
+    },
+    {
+     "id": "satellites",
+     "name": "Uydu Gözetimi",
+     "cost": 1500,
+     "requires": [
+      "internet"
+     ],
+     "effects": {
+      "intel_add": 2
+     },
+     "unlock_buildings": [],
+     "unlock_units": [],
+     "description": "Tüm sınır illerinde +2 istihbarat kapsaması",
+     "category": "military"
     }
    ]
   }

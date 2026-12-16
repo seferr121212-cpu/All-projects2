@@ -145,7 +145,7 @@
  },
  "harbor": {
   "name": "Liman",
-  "description": "+1 Gıda, +2 Altın",
+  "description": "+1 Gıda, +2 Altın; gemi inşası ve deniz ticareti (yalnız kıyı şehri)",
   "cost": {
    "industry": 35,
    "gold": 40
@@ -155,7 +155,8 @@
    "food": 1.0,
    "gold": 2.0
   },
-  "requires_tech": ""
+  "requires_tech": "",
+  "requires_coast": true
  },
  "bank": {
   "name": "Banka",

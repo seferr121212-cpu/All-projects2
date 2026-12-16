@@ -25,6 +25,11 @@ func _on_month(year: int, _month: int) -> void:
 		_military(f)
 		if (month_index + f) % 3 == 1:
 			BorderManager.ai_manage(f)
+		if (month_index + f) % 4 == 2:
+			NavalManager.ai_manage(f)
+			_mobilize(f)
+		if (month_index + f) % 12 == 5:
+			FinanceManager.ai_manage(f)
 		if (month_index + f) % DIPLOMACY_PERIOD == 0:
 			_diplomacy(f, year)
 
@@ -70,7 +75,9 @@ func _building_score(bid: String, c: Dictionary, rates: Dictionary, aggr: float,
 			return (0.3 + aggr * 1.8) * (1.0 if have == 0 else (0.35 if have < 2 else 0.1))
 		"university":
 			return (0.7 + (0.9 if ideo == "technocrat" else 0.0)) / (1.0 + have * 0.4)
-		"harbor", "bank", "hospital":
+		"harbor":
+			return 1.6 / (1.0 + have * 2.0)
+		"bank", "hospital":
 			return 0.9 / (1.0 + have * 0.6)
 		"factory", "market":
 			return 1.1 / (1.0 + have * 0.3)
@@ -93,7 +100,59 @@ func _research(f: int) -> void:
 		TechManager.research(f, best)
 
 
+var _peace_offer: Dictionary = {}   # f -> oyuncuya son barış teklifi ayı
+
+
+func _offer_peace_to_player(f: int) -> void:
+	_peace_offer[f] = GameManager.total_months()
+	var p: int = GameManager.PLAYER_ID
+	var fname: String = DiplomacyManager.get_faction_name(f)
+	var tribute: int = maxi(0, roundi(EconomyManager.faction_totals(f)["gold"] * 0.25))
+	EventManager.ask_player("Barış teklifi: %s" % fname,
+		"%s savaştan yoruldu (yorgunluk %d%%) ve barış istiyor.%s" % [fname, roundi(MilitaryManager.get_exhaustion(f)),
+			" Tazminat olarak %d altın teklif ediyor." % tribute if tribute > 0 else ""],
+		[
+			{ "label": "Barışı kabul et", "text": "Savaş biter, ilişki +15%s." % (", +%d altın" % tribute if tribute > 0 else ""),
+				"action": func() -> void:
+					if DiplomacyManager.is_at_war(f, p):
+						DiplomacyManager.wars.erase(DiplomacyManager._key(f, p))
+						DiplomacyManager.add_relation(f, p, 15.0)
+						if tribute > 0:
+							EconomyManager.spend(f, { "gold": float(tribute) })
+							var mc: int = DiplomacyManager.main_city(p)
+							if mc >= 0:
+								EconomyManager.cities[mc]["stock"]["gold"] += float(tribute)
+						EconomyManager.invalidate()
+						GameManager.notify("🕊 %s ile barış imzalandı." % fname, "good") },
+			{ "label": "Reddet, savaşa devam", "text": "Savaş sürer; yorgunluk artmaya devam eder.",
+				"action": func() -> void: pass },
+		])
+
+
+func _mobilize(f: int) -> void:
+	var war: bool = DiplomacyManager.is_at_war_any(f)
+	var lvl: int = 0
+	if war:
+		lvl = 2 if aggression(f) > 0.5 and MilitaryManager.can_mobilize(f, 2) == "" else 1
+	elif aggression(f) > 0.7:
+		lvl = 1
+	if lvl != MilitaryManager.mob_level(f):
+		MilitaryManager.set_mobilization(f, lvl)
+	# Bakım bütçeyi eziyorsa barışta piyadenin bir kısmını terhis et.
+	if not war and EconomyManager.faction_rates(f)["gold"] < -0.5:
+		for cid: int in EconomyManager.cities_of(f):
+			var n: int = int(EconomyManager.cities[cid]["garrison"].get("infantry", 0))
+			if n > 4:
+				MilitaryManager.demobilize(cid, "infantry", n / 3)
+				break
+
+
 func _train(f: int) -> void:
+	var gold_rate: float = EconomyManager.faction_rates(f)["gold"]
+	if gold_rate < 0.3 and not DiplomacyManager.is_at_war_any(f):
+		return   # bakım parası yok
+	if gold_rate < -4.0 or EconomyManager.faction_totals(f)["gold"] < 0.0:
+		return
 	var chance: float = 0.25 + aggression(f) * 0.6
 	for id: int in EconomyManager.cities_of(f):
 		var c: Dictionary = EconomyManager.cities[id]
@@ -141,9 +200,13 @@ func _diplomacy(f: int, year: int) -> void:
 
 	# Barış: savaşta zayıf düşen taraf barış ister (oyuncuya teklif etmez).
 	for e: int in DiplomacyManager.enemies_of(f):
+		var tired: bool = MilitaryManager.get_exhaustion(f) > 75.0 or EconomyManager.faction_totals(f)["gold"] < 0.0
 		if e != GameManager.PLAYER_ID and DiplomacyManager.war_months(f, e) >= 12 \
-				and MilitaryManager.faction_power(f) < MilitaryManager.faction_power(e) * 0.7:
+				and (MilitaryManager.faction_power(f) < MilitaryManager.faction_power(e) * 0.7 or tired):
 			DiplomacyManager.make_peace(f, e)
+		elif e == GameManager.PLAYER_ID and tired and DiplomacyManager.war_months(f, e) >= 18 \
+				and GameManager.total_months() - int(_peace_offer.get(f, -999)) >= 24:
+			_offer_peace_to_player(f)
 
 	# Ticaret
 	if DiplomacyManager.routes_of(f).size() < DiplomacyManager.MAX_ROUTES and TechManager.has(f, "railways"):

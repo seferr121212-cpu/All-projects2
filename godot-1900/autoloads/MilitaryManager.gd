@@ -11,7 +11,20 @@ const FORT_PER_BARRACKS: float = 8.0
 const DEFENDER_BONUS: float = 1.25
 const MAX_TRAIN_QUEUE: int = 3
 
+const MOBILIZATION: Array[Dictionary] = [
+	{ "name": "Barış Düzeni", "manpower": 1.0, "cap": 1.0, "industry": 1.0, "gold": 1.0, "food": 1.0, "stability": 0.0,
+		"desc": "Olağan düzen." },
+	{ "name": "Kısmi Seferberlik", "manpower": 1.7, "cap": 1.5, "industry": 0.94, "gold": 0.95, "food": 1.0, "stability": -3.0,
+		"desc": "İşgücü üretimi ×1.7, tavan ×1.5; sanayi −%6, altın −%5, istikrar −3." },
+	{ "name": "Genel Seferberlik", "manpower": 2.6, "cap": 2.2, "industry": 0.85, "gold": 0.85, "food": 0.92, "stability": -8.0,
+		"desc": "İşgücü ×2.6, tavan ×2.2; sanayi −%15, altın −%15, gıda −%8, istikrar −8. Savaş + Zorunlu Askerlik gerekir." },
+]
+const UNIT_UPKEEP_RATE: float = 0.015     # birlik altın maliyetinin aylık oranı
+const DEMOBILIZE_RETURN: float = 0.7      # terhiste geri dönen işgücü
+
 var armies: Dictionary = {}   # id -> { id, owner, units, pos, from, to, speed }
+var mobilization: Dictionary = {}   # f -> 0..2
+var exhaustion: Dictionary = {}     # f -> 0..100 savaş yorgunluğu
 var _next_id: int = 0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
@@ -22,6 +35,8 @@ func _ready() -> void:
 
 
 func reset() -> void:
+	mobilization.clear()
+	exhaustion.clear()
 	for id: int in armies.keys():
 		army_removed.emit(id)
 	armies.clear()
@@ -54,7 +69,7 @@ func power_defense(units: Dictionary, f: int) -> float:
 func city_defense(city_id: int) -> float:
 	var c: Dictionary = EconomyManager.cities[city_id]
 	var fort: float = FORT_BASE + FORT_PER_BARRACKS * int(c["buildings"].get("barracks", 0))
-	var d: float = (power_defense(c["garrison"], c["owner"]) + fort) * DEFENDER_BONUS
+	var d: float = (power_defense(c["garrison"], c["owner"]) + fort + NavalManager.coastal_defense(city_id)) * DEFENDER_BONUS
 	if c["stability"] < 25.0:
 		d *= 0.8
 	return d
@@ -71,17 +86,118 @@ func faction_power(f: int) -> float:
 
 
 func garrison_text(units: Dictionary) -> String:
+	return garrison_text_of(units, GameManager.units)
+
+
+func garrison_text_of(units: Dictionary, defs: Dictionary) -> String:
 	var parts: PackedStringArray = []
 	for u: String in units:
-		parts.append("%d %s" % [units[u], GameManager.units[u]["name"]])
+		parts.append("%d %s" % [units[u], defs[u]["name"]])
 	return ", ".join(parts) if not parts.is_empty() else "boş"
+
+
+# --- Seferberlik, terhis, bakım, yorgunluk ---------------------------------------
+
+func mob_level(f: int) -> int:
+	return int(mobilization.get(f, 0))
+
+
+func mob(f: int, key: String) -> float:
+	return float(MOBILIZATION[mob_level(f)][key])
+
+
+func can_mobilize(f: int, level: int) -> String:
+	if level < 0 or level > 2:
+		return "Geçersiz"
+	if level == mob_level(f):
+		return "Zaten bu düzeyde"
+	if level == 2 and not DiplomacyManager.is_at_war_any(f):
+		return "Genel seferberlik yalnız savaşta"
+	if level == 2 and not TechManager.has(f, "conscription"):
+		return "Gerekli: Zorunlu Askerlik"
+	return ""
+
+
+func set_mobilization(f: int, level: int) -> String:
+	var err: String = can_mobilize(f, level)
+	if err != "":
+		return err
+	mobilization[f] = level
+	EconomyManager.invalidate()
+	if f == GameManager.PLAYER_ID:
+		GameManager.notify("📯 %s ilan edildi." % MOBILIZATION[level]["name"], "war" if level > 0 else "good")
+	return ""
+
+
+## Terhis (sivilleştirme): birlikleri dağıtıp işgücüne ve nüfusa geri kazandırır.
+func demobilize(city_id: int, uid: String, n: int) -> String:
+	var c: Dictionary = EconomyManager.cities.get(city_id, {})
+	if c.is_empty() or int(c["garrison"].get(uid, 0)) <= 0:
+		return "Birlik yok"
+	n = mini(n, int(c["garrison"][uid]))
+	c["garrison"][uid] -= n
+	if c["garrison"][uid] <= 0:
+		c["garrison"].erase(uid)
+	var mp: float = float(GameManager.units[uid]["cost"]["manpower"]) * n * DEMOBILIZE_RETURN
+	c["manpower"] += mp
+	c["pop"] += mp * 400.0
+	EconomyManager.invalidate()
+	EconomyManager.city_changed.emit(city_id)
+	if c["owner"] == GameManager.PLAYER_ID:
+		GameManager.notify("%s: %d %s terhis edildi (+%d işgücü)." % [c["name"], n, GameManager.units[uid]["name"], roundi(mp)], "good")
+	return ""
+
+
+func unit_upkeep(f: int, units: Dictionary) -> float:
+	var u: float = 0.0
+	for k: String in units:
+		u += units[k] * float(GameManager.units[k]["cost"]["gold"]) * UNIT_UPKEEP_RATE
+	return u * maxf(0.3, 1.0 + TechManager.bonus(f, "upkeep_mult"))
+
+
+## Garnizon ve hareket hâlindeki orduların aylık altın bakımı.
+func army_upkeep(f: int) -> float:
+	var u: float = 0.0
+	for cid: int in EconomyManager.cities_of(f):
+		u += unit_upkeep(f, EconomyManager.cities[cid]["garrison"])
+	for a: Dictionary in armies.values():
+		if a["owner"] == f:
+			u += unit_upkeep(f, a["units"])
+	return u
+
+
+func total_units(f: int) -> Dictionary:
+	var out: Dictionary = {}
+	for cid: int in EconomyManager.cities_of(f):
+		for u: String in EconomyManager.cities[cid]["garrison"]:
+			out[u] = out.get(u, 0) + EconomyManager.cities[cid]["garrison"][u]
+	for a: Dictionary in armies.values():
+		if a["owner"] == f:
+			for u: String in a["units"]:
+				out[u] = out.get(u, 0) + a["units"][u]
+	for key: String in BorderManager.fronts:
+		if int(key.split(">")[0]) == f:
+			var fu: Dictionary = BorderManager.fronts[key]["units"]
+			for u: String in fu:
+				out[u] = out.get(u, 0) + fu[u]
+	return out
+
+
+func record_loss(f: int, n: int) -> void:
+	if n > 0 and f >= 0:
+		exhaustion[f] = minf(100.0, float(exhaustion.get(f, 0.0)) + n * 0.35)
+
+
+func get_exhaustion(f: int) -> float:
+	return float(exhaustion.get(f, 0.0))
 
 
 # --- Eğitim ----------------------------------------------------------------------
 
 func unit_cost(f: int, uid: String) -> Dictionary:
 	var base: Dictionary = GameManager.units[uid]["cost"]
-	var mod: float = GameManager.get_ideology_modifier(DiplomacyManager.get_ideology(f), "unit_cost")
+	var mod: float = GameManager.get_ideology_modifier(DiplomacyManager.get_ideology(f), "unit_cost") \
+			* FinanceManager.policy_mult(f, "unit_cost")
 	return { "industry": float(base["industry"]) * mod, "gold": float(base["gold"]) * mod }
 
 
@@ -122,6 +238,16 @@ func queue_train(city_id: int, uid: String) -> String:
 
 
 func _on_month(_y: int, _m: int) -> void:
+	for f: int in DiplomacyManager.alive_factions():
+		var e: float = get_exhaustion(f)
+		var wars: int = DiplomacyManager.enemies_of(f).size()
+		e = e + 0.2 * wars - 0.1 if wars > 0 else e - 2.0
+		exhaustion[f] = clampf(e, 0.0, 100.0)
+		if mob_level(f) == 2 and wars == 0:
+			mobilization[f] = 1
+			EconomyManager.invalidate()
+			if f == GameManager.PLAYER_ID:
+				GameManager.notify("Barış: genel seferberlik kısmi seferberliğe indirildi.", "info")
 	for id: int in EconomyManager.cities:
 		var c: Dictionary = EconomyManager.cities[id]
 		if c["train_queue"].is_empty():
@@ -164,8 +290,15 @@ func order_move(from_id: int, to_id: int, fraction: float = 1.0) -> String:
 	_next_id += 1
 	armies[id] = {
 		"id": id, "owner": f, "units": moved, "pos": src["pos"], "from": from_id, "to": to_id,
-		"speed": BASE_SPEED * speed_factor,
+		"speed": BASE_SPEED * speed_factor, "path": [],
 	}
+	# Çıkarma: deniz hâkimiyeti varsa ordu filo üssünden denizden taşınır.
+	if dst["owner"] != f and NavalManager.can_land(f, to_id):
+		var base: int = from_id if NavalManager.is_coastal(from_id) else NavalManager.base_city(f)
+		armies[id]["path"] = [NavalManager.ports[base], NavalManager.ports[to_id]]
+		armies[id]["amphibious"] = true
+		if f == GameManager.PLAYER_ID:
+			GameManager.notify("⚓ Çıkarma harekâtı başladı: %s → %s" % [src["name"], dst["name"]], "war")
 	army_spawned.emit(id)
 	EconomyManager.city_changed.emit(from_id)
 	return ""
@@ -203,7 +336,20 @@ func _process(delta: float) -> void:
 		if not armies.has(id):
 			continue
 		var a: Dictionary = armies[id]
+		var path: Array = a.get("path", [])
 		var target_pos: Vector2 = EconomyManager.cities[a["to"]]["pos"]
+		if not path.is_empty():
+			target_pos = path[0]
+			a["at_sea"] = path.size() == 1
+			if a["pos"].distance_to(target_pos) <= a["speed"] * dt * 1.6:
+				a["pos"] = target_pos
+				path.pop_front()
+				if path.is_empty():
+					a["at_sea"] = false
+					a["landing"] = true
+				continue
+			a["pos"] = a["pos"].move_toward(target_pos, a["speed"] * dt * (1.6 if a.get("at_sea", false) else 1.0))
+			continue
 		# İl değişimi: sınır geçişi → erken uyarı, mayın, sınır muharebesi.
 		var pid: int = BorderManager.province_at(a["pos"])
 		if pid != int(a.get("prov", -2)):
@@ -212,6 +358,8 @@ func _process(delta: float) -> void:
 			if not armies.has(id):
 				continue
 			target_pos = EconomyManager.cities[a["to"]]["pos"]
+			if not a.get("path", []).is_empty():
+				continue
 		var step: float = a["speed"] * dt * BorderManager.army_speed_mult(a)
 		var dist: float = a["pos"].distance_to(target_pos)
 		if dist <= step:
@@ -243,6 +391,7 @@ func _arrive(a: Dictionary) -> void:
 			_remove_army(a["id"])
 		else:
 			a["to"] = home
+			a["path"] = []
 
 
 func _nearest_city(f: int, pos: Vector2) -> int:
@@ -260,12 +409,18 @@ func _battle(a: Dictionary, t: Dictionary) -> void:
 	var att_f: int = a["owner"]
 	var def_f: int = t["owner"]
 	var att: float = power_attack(a["units"], att_f) * _rng.randf_range(0.9, 1.1)
+	if a.get("landing", false):
+		att *= NavalManager.landing_mult(att_f)
 	var defense: float = city_defense(t["id"]) * _rng.randf_range(0.9, 1.1)
 	var involves_player: bool = att_f == GameManager.PLAYER_ID or def_f == GameManager.PLAYER_ID
 	if att > defense:
 		var survivors: Dictionary = _scale(a["units"], clampf(1.0 - defense / att, 0.25, 1.0))
+		record_loss(att_f, units_count(a["units"]) - units_count(survivors))
+		record_loss(def_f, units_count(t["garrison"]) + 2)
 		t["owner"] = att_f
 		t["garrison"] = survivors
+		for res: String in t["stock"]:
+			t["stock"][res] = maxf(0.0, t["stock"][res])
 		t["stability"] = 30.0
 		t["pop"] *= 0.9
 		t["queue"].clear()
@@ -286,7 +441,10 @@ func _battle(a: Dictionary, t: Dictionary) -> void:
 				"good" if att_f == GameManager.PLAYER_ID else "bad")
 	else:
 		var loss: float = clampf(att / defense, 0.1, 0.9) * 0.7
+		var before: int = units_count(t["garrison"])
 		t["garrison"] = _scale(t["garrison"], 1.0 - loss)
+		record_loss(def_f, before - units_count(t["garrison"]))
+		record_loss(att_f, units_count(a["units"]))
 		_remove_army(a["id"])
 		EconomyManager.city_changed.emit(t["id"])
 		if involves_player:

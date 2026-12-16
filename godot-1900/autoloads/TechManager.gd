@@ -6,9 +6,17 @@ signal tech_researched(faction: int, tech_id: String)
 var techs: Dictionary = {}      # id -> tanım (+ "era" indeksi)
 var eras: Array = []
 var researched: Dictionary = {} # faction -> { tech_id: true }
+var queue: Array[String] = []   # oyuncunun araştırma kuyruğu
+const CATEGORIES: Dictionary = {
+	"economy": { "name": "Ekonomi", "color": Color("fbbf24") },
+	"military": { "name": "Askeri", "color": Color("f87171") },
+	"naval": { "name": "Deniz", "color": Color("38bdf8") },
+	"science": { "name": "Bilim", "color": Color("a78bfa") },
+}
 
 
 func _ready() -> void:
+	GameManager.month_passed.connect(func(_y: int, _m: int) -> void: _process_queue())
 	eras = GameManager.tech_tree.get("eras", [])
 	for i: int in eras.size():
 		for t: Dictionary in eras[i]["techs"]:
@@ -17,6 +25,7 @@ func _ready() -> void:
 
 
 func reset() -> void:
+	queue.clear()
 	researched.clear()
 	for f: int in GameManager.CITY_COUNT:
 		researched[f] = {}
@@ -108,6 +117,51 @@ func is_building_unlocked(faction: int, building_id: String) -> bool:
 	return req == "" or has(faction, req)
 
 
+func is_ship_unlocked(faction: int, ship_id: String) -> bool:
+	var req: String = GameManager.ships[ship_id].get("requires_tech", "")
+	return req == "" or has(faction, req)
+
+
 func is_unit_unlocked(faction: int, unit_id: String) -> bool:
 	var req: String = GameManager.units[unit_id].get("requires_tech", "")
 	return req == "" or has(faction, req)
+
+
+# --- Araştırma kuyruğu (oyuncu) ------------------------------------------------------
+
+func enqueue(tech_id: String) -> String:
+	if has(GameManager.PLAYER_ID, tech_id):
+		return "Zaten araştırıldı"
+	if queue.has(tech_id):
+		queue.erase(tech_id)
+		return ""
+	if queue.size() >= 5:
+		return "Kuyruk dolu (en fazla 5)"
+	# Önce eksik gereksinimleri sıraya koy.
+	for req: String in techs[tech_id]["requires"]:
+		if not has(GameManager.PLAYER_ID, req) and not queue.has(req):
+			enqueue(req)
+	queue.append(tech_id)
+	_process_queue()
+	return ""
+
+
+func _process_queue() -> void:
+	var p: int = GameManager.PLAYER_ID
+	while not queue.is_empty():
+		var t: String = queue[0]
+		if has(p, t):
+			queue.pop_front()
+			continue
+		var av: String = availability(p, t)
+		if av != "":
+			return   # çağ veya gereksinim bekleniyor
+		if research(p, t) == "":
+			queue.pop_front()
+		else:
+			return
+
+
+## Bilim stoğunun bu teknolojinin maliyetine oranı (0..1).
+func progress(faction: int, tech_id: String) -> float:
+	return clampf(EconomyManager.faction_totals(faction)["science"] / maxf(1.0, cost(faction, tech_id)), 0.0, 1.0)

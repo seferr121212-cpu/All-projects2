@@ -143,9 +143,10 @@ func route_income(f: int) -> float:
 		var other: int = main_city(p)
 		if other < 0:
 			continue
-		total += 2.5 + 0.02 * maxf(0.0, get_relation(f, p))
+		var r: float = 2.5 + 0.02 * maxf(0.0, get_relation(f, p))
 		if EconomyManager.cities[my_city]["specialty"] != EconomyManager.cities[other]["specialty"]:
-			total += 2.5   # Coğrafi çeşitlilik: farklı kaynaklar ticareti değerli kılar.
+			r += 2.5   # Coğrafi çeşitlilik: farklı kaynaklar ticareti değerli kılar.
+		total += r * NavalManager.route_factor(f, p)   # deniz ticareti, abluka
 	return total
 
 
@@ -182,7 +183,7 @@ func make_peace(a: int, b: int) -> Dictionary:
 	if b != GameManager.PLAYER_ID:
 		var pa: float = MilitaryManager.faction_power(a)
 		var pb: float = MilitaryManager.faction_power(b)
-		if pb > pa * 1.5 and months < 36:
+		if pb > pa * 1.5 and months < 36 and MilitaryManager.get_exhaustion(b) < 60.0:
 			return { "ok": false, "msg": "%s üstün durumda, barışı reddetti." % get_faction_name(b) }
 	wars.erase(_key(a, b))
 	add_relation(a, b, 15.0)

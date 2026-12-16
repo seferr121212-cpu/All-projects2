@@ -4,6 +4,7 @@ Kullanım: python make_sprites.py <proje_kökü> [hangi: cities|units|icons|all]
 Çıktı:    assets/sprites/*.png ve data/sprites.json (her sprite için zemin noktasının piksel konumu)
 """
 import json
+import random
 import math
 import os
 import sys
@@ -792,13 +793,378 @@ def do_cities():
             print("city", era, level, "parts", n)
 
 
+# --- Gemiler ve tahkimatlar -------------------------------------------------------------
+def _rotp(x, y, rot):
+    c, s = math.cos(rot), math.sin(rot)
+    return x * c - y * s, x * s + y * c
+
+
+def hull(L, B, H, mat, deck_mat, rot=0.0, bow=0.3, z0=0.0):
+    """Sivri pruvalı, dar tabanlı gövde (x ekseni boyunca, pruva +x)."""
+    n = 14
+    rings = []
+    for i in range(n + 1):
+        t = i / n
+        x = -L / 2 + L * t
+        if t > 1 - bow:
+            k = (1 - t) / bow
+            w = B / 2 * (0.08 + 0.92 * math.sqrt(max(k, 0.0)))
+        elif t < 0.08:
+            w = B / 2 * (0.75 + 0.25 * t / 0.08)
+        else:
+            w = B / 2
+        rings.append((x, w))
+    verts, faces = [], []
+    for x, w in rings:
+        for (yy, zz) in ((-w, H), (w, H), (w * 0.55, 0.0), (-w * 0.55, 0.0)):
+            px, py = _rotp(x, yy, rot)
+            verts.append((px, py, z0 + zz))
+    for i in range(n):
+        a, b = i * 4, (i + 1) * 4
+        for k in range(4):
+            k2 = (k + 1) % 4
+            faces.append((a + k, a + k2, b + k2, b + k))
+    faces.append((0, 3, 2, 1))
+    last = n * 4
+    faces.append((last, last + 1, last + 2, last + 3))
+    o = obj_from(verts, faces, mat, "hull")
+    # güverte
+    dv = []
+    for x, w in rings:
+        dv.append((x, -w * 0.97))
+    for x, w in reversed(rings):
+        dv.append((x, w * 0.97))
+    dverts = [(*_rotp(x, y, rot), z0 + H + 0.03) for x, y in dv]
+    obj_from(dverts, [tuple(range(len(dverts)))], deck_mat, "deck")
+    return o
+
+
+def at(x, y, rot):
+    return _rotp(x, y, rot)
+
+
+def turret(x, y, z, r, mt, rot, barrels=2, blen=None):
+    px, py = at(x, y, rot)
+    cyl(px, py, z, r, r * 0.55, mt["ship_grey"], 14)
+    blen = blen or r * 2.2
+    for k in range(barrels):
+        off = (k - (barrels - 1) / 2) * r * 0.35
+        bx, by = at(x + r * 0.6 + blen / 2, y + off, rot)
+        box(bx, by, z + r * 0.22, blen, r * 0.14, r * 0.14, mt["dark"], rot)
+
+
+def funnel(x, y, z, r, h, mt, rot):
+    px, py = at(x, y, rot)
+    cyl(px, py, z, r, h, mt["ship_dark"], 12)
+    cyl(px, py, z + h, r * 1.02, h * 0.12, mt["dark"], 12)
+
+
+def sbox(x, y, z, w, d, h, mat, rot):
+    px, py = at(x, y, rot)
+    return box(px, py, z, w, d, h, mat, rot)
+
+
+def mast(x, y, z, h, mt, rot):
+    px, py = at(x, y, rot)
+    cyl(px, py, z, 0.18, h, mt["dark"], 6)
+    sbox(x, y, z + h * 0.75, 0.15, 3.0, 0.15, mt["dark"], rot)
+
+
+SHIP_ROT = math.radians(22)
+
+
+def frigate(mt, r=SHIP_ROT):
+    hull(40, 6.5, 3.0, mt["ship_hull_old"], mt["wood_deck"], r)
+    sbox(-1, 0, 3.0, 9, 4, 2.4, mt["ship_grey_old"], r)
+    sbox(-2, 0, 5.4, 4, 3, 1.6, mt["ship_grey_old"], r)
+    funnel(2.5, 0, 3.0, 0.9, 6.0, mt, r)
+    funnel(-4.5, 0, 3.0, 0.9, 6.0, mt, r)
+    mast(9, 0, 3.0, 11, mt, r)
+    mast(-11, 0, 3.0, 9, mt, r)
+    turret(14, 0, 3.0, 1.3, mt, r, 1)
+    turret(-15, 0, 3.0, 1.3, mt, r + math.pi, 1)
+
+
+def dreadnought(mt, r=SHIP_ROT):
+    hull(64, 10, 3.6, mt["ship_hull"], mt["wood_deck"], r)
+    sbox(-2, 0, 3.6, 14, 6, 3.0, mt["ship_grey"], r)
+    sbox(0, 0, 6.6, 6, 4.5, 3.4, mt["ship_grey"], r)
+    sbox(1, 0, 10.0, 3, 3, 2.0, mt["ship_grey"], r)
+    funnel(-4, 0, 6.6, 1.3, 5.0, mt, r)
+    funnel(-8, 0, 6.6, 1.3, 5.0, mt, r)
+    mast(3, 0, 12.0, 8, mt, r)
+    turret(16, 0, 3.6, 2.3, mt, r, 2)
+    turret(23, 0, 3.6, 2.0, mt, r, 2)
+    turret(-18, 0, 3.6, 2.3, mt, r + math.pi, 2)
+    turret(-25, 0, 3.6, 2.0, mt, r + math.pi, 2)
+
+
+def destroyer(mt, r=SHIP_ROT):
+    hull(38, 4.6, 2.6, mt["ship_hull"], mt["ship_deck"], r, bow=0.35)
+    sbox(3, 0, 2.6, 6, 3.2, 2.6, mt["ship_grey"], r)
+    sbox(4, 0, 5.2, 3, 2.6, 1.4, mt["ship_grey"], r)
+    funnel(-2, 0, 2.6, 0.8, 4.0, mt, r)
+    mast(2, 0, 6.6, 6, mt, r)
+    turret(12, 0, 2.6, 1.0, mt, r, 1)
+    turret(-12, 0, 2.6, 1.0, mt, r + math.pi, 1)
+    for k in (-6, -8):
+        px, py = at(k, 0, r)
+        o = cyl(px, py, 2.9, 0.35, 4.0, mt["dark"], 8)
+        o.rotation_euler = (0, math.pi / 2, r + 0.4)
+
+
+def submarine(mt, r=SHIP_ROT):
+    o = cyl(0, 0, 0, 2.2, 42, mt["sub_black"], 20, 1.3)
+    o.rotation_euler = (0, math.pi / 2, r)
+    o.location = (0, 0, 0.9)
+    o.scale = (1, 1, 1)
+    n = sphere(*at(-21, 0, r), 0.9, 2.15, mt["sub_black"], 3)
+    n.scale = (1, 1, 1)
+    sbox(3, 0, 1.8, 6, 2.2, 3.6, mt["sub_black"], r)
+    sbox(5.5, 0, 4.4, 0.4, 5.0, 0.12, mt["sub_black"], r)
+    px, py = at(3, 0, r)
+    cyl(px, py, 5.4, 0.12, 2.2, mt["dark"], 6)
+    sbox(-19, 0, 0.6, 1.2, 6, 0.15, mt["sub_black"], r)
+
+
+def carrier(mt, r=SHIP_ROT):
+    hull(70, 11, 4.0, mt["ship_hull"], mt["ship_deck"], r, bow=0.25)
+    deck = [(-36, -9), (34, -7), (36, 7), (-36, 9)]
+    sbox(0, 0, 4.0, 72, 18, 1.0, mt["flight_deck"], r)
+    sbox(-4, 8, 5.0, 12, 2.8, 5.0, mt["ship_grey"], r)
+    sbox(-4, 8, 10.0, 4, 2.0, 3.0, mt["ship_grey"], r)
+    px, py = at(-4, 8, r)
+    cyl(px, py, 13.0, 0.15, 3.5, mt["dark"], 6)
+    for k in range(5):
+        px, py = at(-25 + k * 9, 0, r)
+        box(px, py, 5.02, 30, 0.25, 0.02, mt["white"], r)
+    for (x, y) in ((-20, -4), (-12, -4), (-4, -4), (12, 3), (20, -2)):
+        px, py = at(x, y, r)
+        jet_small(px, py, 5.3, mt, r)
+
+
+def jet_small(x, y, z, mt, rot):
+    c, s = math.cos(rot), math.sin(rot)
+    o = cyl(0, 0, 0, 0.35, 5.2, mt["grey_paint"], 10, 0.2)
+    o.rotation_euler = (0, math.pi / 2, rot)
+    o.location = (x, y, z)
+    w = box(x - 0.6 * c, y - 0.6 * s, z - 0.05, 1.8, 6.0, 0.1, mt["grey_paint"], rot)
+
+
+def missile_cruiser(mt, r=SHIP_ROT):
+    hull(52, 7.5, 3.4, mt["ship_hull"], mt["ship_deck"], r, bow=0.3)
+    sbox(0, 0, 3.4, 16, 6, 3.6, mt["ship_grey"], r)
+    sbox(-1, 0, 7.0, 9, 4.4, 3.0, mt["ship_grey"], r)
+    sbox(-1, 0, 10.0, 4, 3, 3.2, mt["ship_grey"], r)
+    for side in (-1, 1):
+        sbox(1.6, side * 2.25, 7.4, 2.4, 0.1, 2.4, mt["radar_panel"], r)
+    turret(19, 0, 3.4, 1.1, mt, r, 1, 3.0)
+    for i in range(3):
+        for j in range(4):
+            sbox(11 + i * 1.3, -2 + j * 1.3, 3.42, 1.0, 1.0, 0.12, mt["dark"], r)
+            sbox(-14 - i * 1.3, -2 + j * 1.3, 3.42, 1.0, 1.0, 0.12, mt["dark"], r)
+    px, py = at(-1, 0, r)
+    cyl(px, py, 13.2, 0.2, 4.0, mt["dark"], 6)
+    sbox(-9, 0, 3.4, 6, 5, 0.1, mt["white"], r)
+
+
+SHIPS = {
+    "frigate": (frigate, 46.0, 4.0),
+    "dreadnought": (dreadnought, 70.0, 5.5),
+    "destroyer": (destroyer, 42.0, 3.5),
+    "submarine": (submarine, 46.0, 2.0),
+    "carrier": (carrier, 78.0, 6.0),
+    "missile_cruiser": (missile_cruiser, 58.0, 5.0),
+}
+
+
+def ship_mats(mt):
+    mt["ship_hull"] = material("ship_hull", base=(110, 116, 124), detail="metal_plate", tex_scale=0.5, rough=0.5, metal=0.3)
+    mt["ship_hull_old"] = material("ship_hull_old", base=(60, 62, 66), detail="metal_plate", tex_scale=0.5, rough=0.6, metal=0.3)
+    mt["ship_grey"] = material("ship_grey", base=(150, 156, 162), rough=0.45, metal=0.3)
+    mt["ship_grey_old"] = material("ship_grey_old", base=(196, 190, 176), rough=0.6)
+    mt["ship_dark"] = material("ship_dark", base=(70, 72, 76), rough=0.5)
+    mt["ship_deck"] = material("ship_deck", base=(96, 98, 100), rough=0.8)
+    mt["wood_deck"] = material("wood_deck", base=(170, 130, 86), rough=0.8)
+    mt["flight_deck"] = material("flight_deck", base=(64, 66, 70), detail="asphalt_04", tex_scale=0.3, rough=0.9)
+    mt["sub_black"] = material("sub_black", base=(34, 36, 40), rough=0.4, metal=0.3)
+    mt["radar_panel"] = material("radar_panel", base=(90, 100, 110), rough=0.3, metal=0.5)
+    return mt
+
+
+def do_ships():
+    for name, (fn, width, look) in SHIPS.items():
+        sc, cam = reset_scene()
+        _mats.clear()
+        mt = ship_mats(unit_mats(M()))
+        fn(mt)
+        render_sprite(sc, cam, "ship_" + name, width, 320, 224, look_up=look)
+        render_sprite(sc, cam, "ship_" + name, width * 0.92, 128, 128, look_up=look, folder=ICONS)
+
+
+def watchtower(mt):
+    box(0, 0, 0, 12, 12, 0.05, mt["grass"])
+    for dx, dy in ((-1.3, -1.3), (1.3, -1.3), (1.3, 1.3), (-1.3, 1.3)):
+        o = cyl(dx, dy, 0, 0.16, 6.0, mt["bark"], 6)
+    box(0, 0, 6.0, 3.6, 3.6, 0.25, mt["bark"])
+    box(0, 0, 6.25, 3.2, 3.2, 1.9, material("wood_wall", base=(140, 100, 64)))
+    gable(0, 0, 8.15, 3.2, 3.2, 1.3, mt["tile_roof"])
+    cyl(1.4, 1.4, 9.0, 0.06, 2.6, mt["dark"], 6)
+    box(2.0, 1.4, 11.0, 1.2, 0.05, 0.8, mt["red"])
+    for k in range(6):
+        box(-5 + k * 2.0, -4.2, 0, 0.12, 0.12, 1.3, mt["bark"])
+    box(0, -4.2, 0.9, 10.5, 0.06, 0.06, mt["dark"])
+
+
+def trench_scene(mt):
+    box(0, 0, -0.05, 14, 12, 0.1, mt["grass"])
+    rng = np.random.default_rng(4)
+    pts = [(-6, -2), (-3, 1), (0, -1.5), (3, 1.5), (6, -1)]
+    for (x1, y1), (x2, y2) in zip(pts[:-1], pts[1:]):
+        ang = math.atan2(y2 - y1, x2 - x1)
+        L = math.hypot(x2 - x1, y2 - y1)
+        box((x1 + x2) / 2, (y1 + y2) / 2, 0.0, L + 0.6, 1.4, 0.06, material("mud", base=(84, 62, 42)), ang)
+        for k in range(int(L / 0.7) + 1):
+            t = k / max(1, int(L / 0.7))
+            sx, sy = x1 + (x2 - x1) * t, y1 + (y2 - y1) * t
+            for side in (-1, 1):
+                sphere(sx - side * 0.9 * math.sin(ang), sy + side * 0.9 * math.cos(ang), 0.25, 0.42, material("sandbag", base=(186, 166, 120)), 2, 0.55)
+    for k in range(7):
+        x = -6 + k * 2.0
+        box(x, 3.6, 0, 0.12, 0.12, 1.4, mt["bark"])
+        box(x + 1.0, 3.6, 0.7, 2.0, 0.05, 0.05, mt["dark"], 0.4)
+        box(x + 1.0, 3.6, 1.1, 2.0, 0.05, 0.05, mt["dark"], -0.4)
+
+
+def minefield_scene(mt):
+    box(0, 0, -0.05, 14, 12, 0.1, material("dirt", base=(140, 116, 80)))
+    rng = np.random.default_rng(9)
+    for k in range(14):
+        x, y = rng.uniform(-5.5, 5.5), rng.uniform(-4.5, 4.5)
+        cyl(x, y, 0.0, 0.55, 0.22, material("mine", base=(70, 78, 56), rough=0.4, metal=0.4), 14)
+        cyl(x, y, 0.22, 0.14, 0.1, mt["red"], 8)
+    cyl(-4, -4, 0, 0.1, 2.4, mt["bark"], 6)
+    o = obj_from([(-4.0 - 0.9, -3.95, 2.0), (-4.0 + 0.9, -3.95, 2.0), (-4.0, -3.95, 3.5)], [(0, 1, 2)], material("warn", base=(230, 190, 40)), "sign")
+    o.modifiers.new("t", "SOLIDIFY").thickness = 0.06
+
+
+def bunker_scene(mt):
+    box(0, 0, -0.05, 14, 12, 0.1, mt["grass"])
+    conc = material("bunker_c", base=(160, 158, 150), detail="concrete_wall_007", tex_scale=0.4)
+    o = sphere(0, 0, 0, 5.0, conc, 3, 0.55)
+    box(0, -4.7, 1.0, 4.5, 0.6, 0.45, mt["dark"])
+    for k in range(9):
+        a = k / 9 * math.tau
+        sphere(6.0 * math.cos(a), 5.2 * math.sin(a), 0.2, 0.6, material("sandbag", base=(186, 166, 120)), 2, 0.5)
+    box(0, -5.6, 0.0, 2.0, 2.0, 0.05, material("mud", base=(84, 62, 42)))
+    box(2.5, -2.2, 2.3, 0.2, 0.2, 1.2, mt["dark"])
+
+
+def aa_scene(mt):
+    box(0, 0, -0.05, 14, 12, 0.1, mt["grass"])
+    paint = material("olive", base=(86, 96, 58), rough=0.6, metal=0.2)
+    cyl(0, 0, 0, 3.2, 0.5, material("bunker_c", base=(160, 158, 150), detail="concrete_wall_007", tex_scale=0.4), 20)
+    cyl(0, 0, 0.5, 1.6, 1.2, paint, 14)
+    box(0, 0, 1.7, 2.2, 2.0, 1.4, paint)
+    tilt = math.radians(50)
+    for dy in (-0.5, 0.5):
+        o = cyl(0, 0, 0, 0.14, 5.5, mt["dark"], 8)
+        o.rotation_euler = (0, tilt, math.radians(-30))
+        ax = mathutils.Vector((math.sin(tilt) * math.cos(math.radians(-30)), math.sin(tilt) * math.sin(math.radians(-30)), math.cos(tilt)))
+        o.location = mathutils.Vector((-dy * math.sin(math.radians(-30)), dy * math.cos(math.radians(-30)), 2.6)) + ax * 2.75
+    for k in range(6):
+        a = k / 6 * math.tau
+        sphere(4.0 * math.cos(a), 4.0 * math.sin(a), 0.2, 0.6, material("sandbag", base=(186, 166, 120)), 2, 0.5)
+
+
+def radar_scene(mt):
+    box(0, 0, -0.05, 14, 12, 0.1, mt["grass"])
+    box(-2.5, 2.0, 0, 4.0, 3.0, 2.6, mt["concrete_flat"])
+    for dx, dy in ((-0.8, -0.8), (0.8, -0.8), (0.8, 0.8), (-0.8, 0.8)):
+        cyl(2 + dx, -1 + dy, 0, 0.12, 6.0, mt["metal"], 6)
+    box(2, -1, 6.0, 2.2, 2.2, 0.4, mt["metal"])
+    d = cyl(0, 0, 0, 3.6, 1.6, mt["white"], 28, 0.35)
+    d.rotation_euler = (math.radians(-60), 0, math.radians(30))
+    d.location = (2, -1, 8.2)
+    cyl(2, -1, 6.4, 0.25, 1.4, mt["metal"], 8)
+
+
+def surveil_scene(mt):
+    box(0, 0, -0.05, 14, 12, 0.1, mt["grass"])
+    cyl(0, 0, 0, 0.45, 11.0, mt["metal"], 10, 0.25)
+    for k in range(3):
+        a = k / 3 * math.tau
+        box(0.5 * math.cos(a), 0.5 * math.sin(a), 8.0 + k, 1.0, 0.35, 0.5, mt["dark"], a)
+    box(0, 0, 11.0, 0.15, 0.15, 2.0, mt["dark"])
+    sphere(0, 0, 9.4, 0.8, mt["white"], 2)
+    box(3.5, 2.5, 0, 3.6, 2.4, 2.4, material("dc", base=(70, 76, 84), windows=((60, 140, 200), 0.6, 0.8, 0.3), roof=(110, 112, 116), emit=2.0))
+    for k in range(8):
+        box(-6 + k * 1.7, -4.5, 0, 0.1, 0.1, 2.0, mt["metal"])
+    box(0, -4.5, 1.0, 12, 0.03, 1.8, material("fence", base=(150, 150, 150), rough=0.5, metal=0.6))
+
+
+FORT_ICONS = {
+    "outpost": (watchtower, 15.0, 4.0),
+    "trench": (trench_scene, 15.0, 0.5),
+    "minefield": (minefield_scene, 14.0, 0.4),
+    "bunker": (bunker_scene, 15.0, 1.2),
+    "aa": (aa_scene, 14.0, 2.0),
+    "radar": (radar_scene, 15.0, 4.0),
+    "surveil": (surveil_scene, 15.0, 4.5),
+}
+
+
+def do_forts():
+    for name, (fn, width, look) in FORT_ICONS.items():
+        sc, cam = reset_scene()
+        _mats.clear()
+        mt = unit_mats(M())
+        fn(mt)
+        render_sprite(sc, cam, "f_" + name, width, 128, 128, look_up=look, folder=ICONS)
+
+
+def globe_scene(mt):
+    sea = material("globe_sea", base=(40, 110, 190), rough=0.35)
+    land = material("globe_land", base=(80, 160, 70), rough=0.7)
+    brass = material("brass", base=(200, 160, 70), rough=0.25, metal=1.0)
+    wood = material("globe_wood", base=(110, 70, 40), rough=0.6)
+    cyl(0, 0, 0, 1.3, 0.3, wood, seg=32)
+    cyl(0, 0, 0.3, 0.18, 0.9, brass)
+    sphere(0, 0, 2.5, 1.45, sea, sub=4)
+    rng = random.Random(7)
+    for i in range(14):
+        th = rng.uniform(0, math.tau)
+        ph = rng.uniform(-0.9, 0.9)
+        x, y, z = math.cos(th) * math.cos(ph), math.sin(th) * math.cos(ph), math.sin(ph)
+        o = sphere(x * 1.33, y * 1.33, 2.5 + z * 1.33, rng.uniform(0.32, 0.55), land, sub=2, sz=0.45)
+        o.rotation_mode = "QUATERNION"
+        o.rotation_quaternion = mathutils.Vector((0, 0, 1)).rotation_difference(mathutils.Vector((x, y, z)))
+    bpy.ops.mesh.primitive_torus_add(major_radius=1.62, minor_radius=0.06, location=(0, 0, 2.5), rotation=(math.radians(90), 0, math.radians(30)))
+    bpy.context.active_object.data.materials.append(brass)
+
+
+def do_misc():
+    sc, cam = reset_scene()
+    sc.objects["Ground"].hide_render = True
+    _mats.clear()
+    mt = unit_mats(M())
+    globe_scene(mt)
+    render_sprite(sc, cam, "n_globe", 5.0, 128, 128, look_up=2.4, folder=ICONS)
+
+
 if __name__ == "__main__":
+    if WHAT in ("misc", "all", "extra"):
+        do_misc()
     if WHAT in ("cities", "all"):
         do_cities()
     if WHAT in ("units", "all"):
         do_units()
     if WHAT in ("icons", "all"):
         do_icons()
+    if WHAT in ("ships", "all", "extra"):
+        do_ships()
+    if WHAT in ("forts", "all", "extra"):
+        do_forts()
     with open(META_PATH, "w") as f:
         json.dump(META, f, indent=1)
     print("SPRITES DONE")
