@@ -40,6 +40,7 @@ var buildings: Dictionary = {}
 var units: Dictionary = {}
 var ships: Dictionary = {}
 var events: Array = []
+var pending_load: Dictionary = {}   # SaveGame.load_game → WorldMap
 
 var _last_month_index: int = 0
 
@@ -72,6 +73,7 @@ func start_new_game(ideology_id: String, new_difficulty: Difficulty) -> void:
 	ended = false
 	speed = 1
 	_last_month_index = 0
+	pending_load = {}
 
 
 ## Oyun içi geçen süre (ay cinsinden). Duraklatılmışsa 0.

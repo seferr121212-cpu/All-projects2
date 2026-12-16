@@ -184,12 +184,42 @@ func bind_map(map: Node) -> void:
 	map.city_selected.connect(show_city)
 	map.selection_cleared.connect(hide_city)
 	map.province_selected.connect(show_province)
+	_map = map
+	_add_save_buttons()
+	GameManager.month_passed.connect(func(y: int, m: int) -> void:
+		if m == 0 and y > int(GameManager.START_YEAR) and not GameManager.ended:
+			SaveGame.save(_map, "auto"))   # her ocakta otomatik kayıt
 	_panels["diplomacy"].focus_city_requested.connect(func(cid: int) -> void:
 		for c: Node in map.cities:
 			if c.city_id == cid:
 				map._camera.focus_on(c.global_position)
 				_panels["diplomacy"].visible = false
 				return)
+
+
+var _map: Node
+
+
+func _add_save_buttons() -> void:
+	var bar: Node = _pause_button.get_parent()
+	for it: Array in [["Kaydet", "Hızlı kayıt [F5]", _quick_save], ["Yükle", "Hızlı kaydı yükle [F9]", _quick_load]]:
+		var b: Button = Button.new()
+		b.text = String(it[0])
+		b.tooltip_text = String(it[1])
+		b.pressed.connect(it[2])
+		bar.add_child(b)
+		bar.move_child(b, 0)
+
+
+func _quick_save() -> void:
+	var err: String = SaveGame.save(_map, "quick")
+	GameManager.notify(err if err != "" else "Oyun kaydedildi (%s)." % GameManager.get_date_string(), "bad" if err != "" else "good")
+
+
+func _quick_load() -> void:
+	var err: String = SaveGame.load_game(get_tree(), "quick")
+	if err != "":
+		GameManager.notify(err, "bad")
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -208,6 +238,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_toggle_panel("economy")
 		KEY_K:
 			_toggle_panel("military")
+		KEY_F5:
+			_quick_save()
+		KEY_F9:
+			_quick_load()
 		KEY_ESCAPE:
 			for k: String in _panels:
 				_panels[k].visible = false

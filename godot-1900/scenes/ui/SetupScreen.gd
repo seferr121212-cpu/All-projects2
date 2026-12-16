@@ -31,6 +31,7 @@ func _ready() -> void:
 	_ideology_option.item_selected.connect(_on_ideology_selected)
 	_difficulty_option.item_selected.connect(_on_difficulty_selected)
 	_start_button.pressed.connect(_on_start_pressed)
+	_add_load_buttons()
 
 	_on_ideology_selected(0)
 	_on_difficulty_selected(GameManager.Difficulty.NORMAL)
@@ -132,6 +133,23 @@ func _add_map_backdrop() -> void:
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(veil)
 	move_child(veil, 2)
+
+
+## Kayıtlı oyunlar için "Devam et" düğmeleri (başla düğmesinin altına).
+func _add_load_buttons() -> void:
+	var box: Node = _start_button.get_parent()
+	for slot: String in ["quick", "auto"]:
+		if not SaveGame.exists(slot):
+			continue
+		var info: String = SaveGame.describe(slot)
+		if info == "":
+			continue
+		var b: Button = Button.new()
+		b.text = ("Hızlı kayda devam et  —  " if slot == "quick" else "Otomatik kayda devam et  —  ") + info
+		b.custom_minimum_size.y = 40
+		b.pressed.connect(func() -> void: SaveGame.load_game(get_tree(), slot))
+		box.add_child(b)
+		box.move_child(b, _start_button.get_index() + 1)
 
 
 func _style_title() -> void:

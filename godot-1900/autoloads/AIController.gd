@@ -34,6 +34,11 @@ func _on_month(year: int, _month: int) -> void:
 			_diplomacy(f, year)
 
 
+func reset() -> void:
+	_peace_offer.clear()
+	_alliance_offer.clear()
+
+
 func aggression(f: int) -> float:
 	var base: float = float(GameManager.get_ideology(DiplomacyManager.get_ideology(f)).get("aggression", 0.5))
 	var diff_mult: float = [0.6, 1.0, 1.3, 1.6][GameManager.difficulty]
@@ -72,7 +77,8 @@ func _building_score(bid: String, c: Dictionary, rates: Dictionary, aggr: float,
 		"farm":
 			return 3.5 if rates["food"] < 0.8 else (0.5 if have < 2 else 0.2)
 		"barracks":
-			return (0.3 + aggr * 1.8) * (1.0 if have == 0 else (0.35 if have < 2 else 0.1))
+			# İlk kışla her devlet için öncelikli: kışlasız şehir savunmasızdır.
+			return 2.4 if have == 0 else (0.3 + aggr * 1.8) * (0.35 if have < 2 else 0.1)
 		"university":
 			return (0.7 + (0.9 if ideo == "technocrat" else 0.0)) / (1.0 + have * 0.4)
 		"harbor":
@@ -101,6 +107,32 @@ func _research(f: int) -> void:
 
 
 var _peace_offer: Dictionary = {}   # f -> oyuncuya son barış teklifi ayı
+
+
+var _alliance_offer: Dictionary = {}  # f -> oyuncuya son ittifak teklifi ayı
+
+
+## Yapay zekâ oyuncuyla ittifakı kendiliğinden kuramaz; oyuncu kabul etmeli.
+func _offer_alliance_to_player(f: int) -> void:
+	_alliance_offer[f] = GameManager.total_months()
+	var p: int = GameManager.PLAYER_ID
+	var fname: String = DiplomacyManager.get_faction_name(f)
+	var wars: PackedStringArray = []
+	for e: int in DiplomacyManager.enemies_of(f):
+		wars.append(DiplomacyManager.get_faction_name(e))
+	EventManager.ask_player("İttifak teklifi: %s" % fname,
+		"%s seninle ittifak kurmak istiyor.%s" % [fname,
+			(" Şu an savaşta olduğu devletler: %s — kabul edersen onlarla savaşa girebilirsin." % ", ".join(wars)) if not wars.is_empty() else ""],
+		[
+			{ "label": "İttifakı kabul et", "text": "Müttefik olursunuz; saldırıya uğrayan müttefike yardım edilir.",
+				"action": func() -> void:
+					if not DiplomacyManager.is_allied(f, p) and not DiplomacyManager.is_at_war(f, p):
+						DiplomacyManager.alliances[DiplomacyManager._key(f, p)] = true
+						DiplomacyManager.add_relation(f, p, 10.0)
+						GameManager.notify("🤝 %s ile ittifak kuruldu." % fname, "good") },
+			{ "label": "Reddet", "text": "İlişki biraz düşer.",
+				"action": func() -> void: DiplomacyManager.add_relation(f, p, -5.0) },
+		])
 
 
 func _offer_peace_to_player(f: int) -> void:
@@ -139,33 +171,66 @@ func _mobilize(f: int) -> void:
 	if lvl != MilitaryManager.mob_level(f):
 		MilitaryManager.set_mobilization(f, lvl)
 	# Bakım bütçeyi eziyorsa barışta piyadenin bir kısmını terhis et.
-	if not war and EconomyManager.faction_rates(f)["gold"] < -0.5:
+	if not war and (EconomyManager.faction_rates(f)["gold"] < -0.5 \
+			or FinanceManager.total_expense(f) > FinanceManager.gross_income(f) * 0.55) \
+			and _threat(f) < MilitaryManager.faction_power(f):
+		var best_c: int = -1
+		var best_u: String = ""
+		var best_n: int = 4
 		for cid: int in EconomyManager.cities_of(f):
-			var n: int = int(EconomyManager.cities[cid]["garrison"].get("infantry", 0))
-			if n > 4:
-				MilitaryManager.demobilize(cid, "infantry", n / 3)
-				break
+			var g: Dictionary = EconomyManager.cities[cid]["garrison"]
+			for uid: String in g:
+				if int(g[uid]) > best_n:
+					best_n = int(g[uid])
+					best_c = cid
+					best_u = uid
+		if best_c >= 0:
+			MilitaryManager.demobilize(best_c, best_u, best_n / 4)
 
 
 func _train(f: int) -> void:
-	var gold_rate: float = EconomyManager.faction_rates(f)["gold"]
-	if gold_rate < 0.3 and not DiplomacyManager.is_at_war_any(f):
-		return   # bakım parası yok
-	if gold_rate < -4.0 or EconomyManager.faction_totals(f)["gold"] < 0.0:
+	var war: bool = DiplomacyManager.is_at_war_any(f)
+	var threat: float = _threat(f)
+	var mine: float = MilitaryManager.faction_power(f)
+	var threatened: bool = threat > mine * 1.3
+	if EconomyManager.faction_totals(f)["gold"] < 0.0:
 		return
-	var chance: float = 0.25 + aggression(f) * 0.6
+	# Bütçe tavanı: bakım brüt gelirin barışta %40'ını, savaşta/tehditte %70'ini aşmasın.
+	var cap: float = 0.7 if (war or threatened) else 0.4
+	if FinanceManager.total_expense(f) > FinanceManager.gross_income(f) * cap:
+		return
+	var chance: float = 0.9 if threatened else 0.2 + aggression(f) * 0.5
 	for id: int in EconomyManager.cities_of(f):
 		var c: Dictionary = EconomyManager.cities[id]
 		if not c["train_queue"].is_empty() or _rng.randf() > chance:
 			continue
+		# Tehdit altında savunma, değilse saldırı gücü en yüksek birlik.
+		var key: String = "defense" if threatened and not war else "attack"
 		var best: String = ""
-		var best_attack: float = 0.0
+		var best_val: float = 0.0
 		for uid: String in GameManager.units:
-			if MilitaryManager.can_train(id, uid) == "" and float(GameManager.units[uid]["attack"]) > best_attack:
-				best_attack = float(GameManager.units[uid]["attack"])
+			var u: Dictionary = GameManager.units[uid]
+			var raw: float = float(u["defense"]) if key == "defense" else float(u["attack"]) + 0.5 * float(u["defense"])
+			var v: float = raw / (float(MilitaryManager.unit_cost(f, uid)["gold"]) * 0.05 + 1.0)
+			if MilitaryManager.can_train(id, uid) == "" and v > best_val:
+				best_val = v
 				best = uid
 		if best != "":
 			MilitaryManager.queue_train(id, best)
+
+
+## Komşu ve düşmanların bize yöneltebileceği en büyük saldırı gücü.
+func _threat(f: int) -> float:
+	var t: float = 0.0
+	var seen: Dictionary = {}
+	for e: int in DiplomacyManager.enemies_of(f):
+		seen[e] = true
+		t += MilitaryManager.faction_power(e)
+	if BorderManager.active:
+		for g: int in BorderManager.neighbors_of(f):
+			if not seen.has(g) and not DiplomacyManager.is_allied(f, g):
+				t = maxf(t, MilitaryManager.faction_power(g) * (0.5 + aggression(g)))
+	return t
 
 
 # --- Savaş -------------------------------------------------------------------------
@@ -221,6 +286,11 @@ func _diplomacy(f: int, year: int) -> void:
 		for o: int in others:
 			if not DiplomacyManager.is_allied(f, o) and not DiplomacyManager.is_at_war(f, o) \
 					and DiplomacyManager.alliance_score(f, o) >= DiplomacyManager.ALLIANCE_THRESHOLD + 10.0:
+				if o == GameManager.PLAYER_ID:
+					if GameManager.total_months() - int(_alliance_offer.get(f, -999)) >= 36:
+						_offer_alliance_to_player(f)
+						break
+					continue
 				DiplomacyManager.propose_alliance(f, o)
 				break
 
@@ -239,7 +309,7 @@ func _diplomacy(f: int, year: int) -> void:
 		var their: float = MilitaryManager.faction_power(o)
 		var dist: float = EconomyManager.cities[my_city]["pos"].distance_to(EconomyManager.cities[DiplomacyManager.main_city(o)]["pos"])
 		# Koalisyon: 4+ şehirli devlete karşı herkes daha cesur olur.
-		var ratio_needed: float = 1.2 if EconomyManager.cities_of(o).size() >= 4 else 2.0
+		var ratio_needed: float = 1.1 if EconomyManager.cities_of(o).size() >= 4 else 1.5
 		if my_power < their * ratio_needed:
 			continue
 		var score: float = my_power / maxf(1.0, their) - dist / 3000.0 - DiplomacyManager.get_relation(f, o) / 100.0

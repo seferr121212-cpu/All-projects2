@@ -8,6 +8,7 @@ Fazlar 1–5 oynanabilir prototip; Blender görselleri, iller, sınır güvenli�
 - **Ordu:** kendi şehrini seç → sağ tık ile hedef şehre gönder (`Shift` = yarısı). Düşmana saldırmak için önce savaş ilan et.
 - **İl:** haritada boş bir yere sol tık → il paneli (arazi, komşular, istihbarat, tahkimat inşası).
 - **Alt komuta çubuğu:** **E** Ekonomi • **T** Teknoloji • **K** Ordu & Donanma • **B** Sınır güvenliği • **F** Diplomasi. Paneller paragraf yerine kart, ikon, çubuk ve istatistik kutularıyla kurulur (`scripts/UIKit.gd`, `scenes/ui/BasePanel.gd`).
+- **Kayıt:** **F5** hızlı kayıt, **F9** hızlı yükleme (üst bardaki Kaydet/Yükle düğmeleri de aynı işi yapar); her Ocak'ta otomatik kayıt. Açılış ekranında "devam et" düğmeleri (`scripts/SaveGame.gd`).
 - **Zafer:** Askeri (10 şehir), Ekonomik (12.000 altın + 3 ticaret rotası), Bilimsel (Füzyon Projesi), Diplomatik (5 müttefik). 2026'ya kadar kazanamazsan oyun biter.
 - Veri: `data/*.json` (ideolojiler, teknolojiler, binalar, birimler, tarihsel olaylar).
 - Autoload'lar: GameManager, EconomyManager, TechManager, EventManager, DiplomacyManager, MilitaryManager, BorderManager, NavalManager, FinanceManager, AIController, VictoryManager, AudioManager.
@@ -56,6 +57,7 @@ Harita 8000×4800 birim ve ~100 ile bölünmüştür (`data/map.json`, `assets/m
 ## Ses ve içerik
 - `autoloads/AudioManager.gd`: ses dosyası kullanmadan kodla üretilen efektler ve çağa göre değişen döngüsel müzik. **M** tuşu sesi kapatır/açar.
 - Yeni birimler: Topçu, Mekanize Piyade, Füze Bataryası. Yeni binalar: Liman, Banka, Hastane, Silah Fabrikası. Yeni teknoloji: Topçu Birlikleri.
+- Yapay zekâ: her devlet önce kışla kurar; tehdit altındaki devlet savunma birliği basar; bakım brüt gelirin barışta %40'ını, savaşta %70'ini aşınca eğitim durur, fazlası terhis edilir; başkentlerin ek surları var. İttifak ve barış teklifleri oyuncuya pencere olarak gelir (kendiliğinden kurulmaz).
 - Denge: barış süresi 12 yıl, büyük devletlerin saldırganlığı üstel olarak azalır, 4+ şehirli devlete karşı koalisyon eşiği düşer.
 
 ## Blender ile üretilen görseller

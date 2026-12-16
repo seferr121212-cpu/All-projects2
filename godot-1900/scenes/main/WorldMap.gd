@@ -49,12 +49,39 @@ func _ready() -> void:
 	_spawn_cities()
 	if not baked:
 		_terrain.scatter(_cities_root, _rng)
+	if not GameManager.pending_load.is_empty():
+		_apply_load()
 	_hud.bind_map(self)
-	_camera.focus_on(cities[0].global_position)
+	_camera.focus_on(_player_focus())
 	_tint.color = ERA_TINTS[TechManager.get_era_index()]
 	GameManager.month_passed.connect(_on_month_tint)
 	MilitaryManager.army_spawned.connect(_on_army_spawned)
 	MilitaryManager.army_removed.connect(_on_army_removed)
+	for id: int in MilitaryManager.armies:   # yüklenen oyundaki ordular
+		if not _army_nodes.has(id):
+			_on_army_spawned(id)
+
+
+func _apply_load() -> void:
+	SaveGame.apply(get_tree(), GameManager.pending_load)
+	GameManager.pending_load = {}
+	for c: City in cities:
+		var d: Dictionary = EconomyManager.cities[c.city_id]
+		c.setup(c.city_id, String(d["name"]))
+	if BorderManager.active:
+		BorderManager._refresh_owners()
+		BorderManager.changed.emit()
+	NavalManager.changed.emit()
+	GameManager.set_paused(true)
+	GameManager.notify("Kayıtlı oyun yüklendi: %s" % GameManager.get_date_string(), "good")
+
+
+func _player_focus() -> Vector2:
+	var mc: int = DiplomacyManager.main_city(GameManager.PLAYER_ID)
+	for c: City in cities:
+		if c.city_id == mc:
+			return c.global_position
+	return cities[0].global_position
 
 
 ## Çağ atmosferi: 1900'ün sıcak sepyası → modern çağın berrak tonu.
@@ -162,9 +189,13 @@ func _load_baked_map() -> bool:
 	_map_data = data
 	var order: Array = range(data["cities"].size())
 	order.shuffle()   # her oyunda devletler farklı yerlerde başlar
+	var saved: Array = GameManager.pending_load.get("city_of_map", [])
+	if saved.size() == order.size():   # kayıttan yükleme: aynı yerleşim
+		for k: int in saved.size():
+			order[int(saved[k])] = k
 	# Oyuncu her zaman kıyı şehrinden başlar (donanma ve deniz ticareti için).
 	var ports: Array = data.get("ports", [])
-	if not ports.is_empty() and ports[order[0]] == null:
+	if saved.is_empty() and not ports.is_empty() and ports[order[0]] == null:
 		for j: int in range(1, order.size()):
 			if ports[order[j]] != null:
 				var tmp: int = order[0]
@@ -225,6 +256,7 @@ func _spawn_cities() -> void:
 	EventManager.reset()
 	MilitaryManager.reset()
 	FinanceManager.reset()
+	AIController.reset()
 	if not _map_data.is_empty():
 		BorderManager.setup(_map_data, _city_of_map)
 		NavalManager.setup(_map_data, _city_of_map)

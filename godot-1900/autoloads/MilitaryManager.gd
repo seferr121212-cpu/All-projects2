@@ -9,6 +9,7 @@ const BASE_SPEED: float = 230.0          # piksel / ay (hız çarpanı 1.0 birim
 const FORT_BASE: float = 15.0
 const FORT_PER_BARRACKS: float = 8.0
 const DEFENDER_BONUS: float = 1.25
+const CAPITAL_FORT: float = 20.0
 const MAX_TRAIN_QUEUE: int = 3
 
 const MOBILIZATION: Array[Dictionary] = [
@@ -69,6 +70,8 @@ func power_defense(units: Dictionary, f: int) -> float:
 func city_defense(city_id: int) -> float:
 	var c: Dictionary = EconomyManager.cities[city_id]
 	var fort: float = FORT_BASE + FORT_PER_BARRACKS * int(c["buildings"].get("barracks", 0))
+	if DiplomacyManager.main_city(int(c["owner"])) == city_id:
+		fort += CAPITAL_FORT   # başkent surları
 	var d: float = (power_defense(c["garrison"], c["owner"]) + fort + NavalManager.coastal_defense(city_id)) * DEFENDER_BONUS
 	if c["stability"] < 25.0:
 		d *= 0.8
