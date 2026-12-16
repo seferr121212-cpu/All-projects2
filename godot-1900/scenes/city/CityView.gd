@@ -59,6 +59,16 @@ var _selected_oid: int = 0
 var _sel_card: PanelContainer
 var _tex_cache: Dictionary = {}
 var _anim: Node2D
+var _fx: Node2D
+var _lots: Node2D
+var _roads: Node2D
+var _road_sig: String = ""
+var _sand: Dictionary = {}
+var _depth: Dictionary = {}
+var _cv: CanvasItem                 # şu an çizilen katman
+var _trees: Node2D
+const MARGIN: int = 14              # ızgara çevresindeki kırsal alan (kare)
+const GRASS_TINT: Color = Color(0.78, 0.95, 0.62)
 var _line_draft: Array = []          # hat çizerken seçilen durak oid'leri
 const CAR_COLORS: Array[Color] = [Color("e5e7eb"), Color("1f2937"), Color("b91c1c"), Color("1d4ed8"), Color("ca8a04"), Color("166534")]
 
@@ -66,29 +76,66 @@ const CAR_COLORS: Array[Color] = [Color("e5e7eb"), Color("1f2937"), Color("b91c1
 func _ready() -> void:
 	layer = 5
 	_bg = ColorRect.new()
-	_bg.color = Color("16202b")
+	_bg.color = Color("1e2a24")
 	_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_bg.mouse_filter = Control.MOUSE_FILTER_STOP
 	_bg.gui_input.connect(_on_input)
 	add_child(_bg)
 	_board = Node2D.new()
-	_board.draw.connect(_draw_board)
+	_board.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	_board.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_board.draw.connect(_draw_terrain)
 	add_child(_board)
 	_anim = Node2D.new()
 	_anim.draw.connect(_draw_anim)
 	_board.add_child(_anim)
+	_lots = Node2D.new()
+	_lots.draw.connect(_draw_board)
+	_board.add_child(_lots)
+	_board.move_child(_lots, 0)
+	_roads = Node2D.new()
+	_roads.draw.connect(_draw_roads)
+	_board.add_child(_roads)
+	_board.move_child(_roads, 1)
+	_fx = Node2D.new()
+	_fx.draw.connect(_draw_fx)
+	_board.add_child(_fx)
 	_objs = Node2D.new()
 	_objs.y_sort_enabled = true
 	_board.add_child(_objs)
+	_trees = Node2D.new()
+	_trees.y_sort_enabled = true
+	_objs.add_child(_trees)
 	_ghost = Sprite2D.new()
 	_ghost.modulate = Color(1, 1, 1, 0.55)
 	_ghost.z_index = 10
 	_board.add_child(_ghost)
+	var vig: TextureRect = TextureRect.new()
+	var gt: GradientTexture2D = GradientTexture2D.new()
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(1.05, 1.05)
+	var g: Gradient = Gradient.new()
+	g.set_color(0, Color(0, 0, 0, 0))
+	g.set_color(1, Color(0.02, 0.04, 0.03, 0.55))
+	g.add_point(0.55, Color(0, 0, 0, 0))
+	gt.gradient = g
+	gt.width = 256
+	gt.height = 256
+	vig.texture = gt
+	vig.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	vig.stretch_mode = TextureRect.STRETCH_SCALE
+	vig.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vig.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(vig)
 	_build_hud()
 	CityPlanner.plan_changed.connect(func(cid: int) -> void:
 		if cid == city_id:
 			_rebuild_sprites()
-			_board.queue_redraw()
+			_rebuild_trees(false)
+			_lots.queue_redraw()
+			_redraw_roads_if_changed()
+			_fx.queue_redraw()
 			_refresh_stats())
 	MilitaryManager.city_captured.connect(func(cid: int, _n: int, _o: int) -> void:
 		if cid == city_id and not CityPlanner.has_plan(cid):
@@ -105,7 +152,12 @@ func open(cid: int) -> void:
 	_board.scale = Vector2(0.62, 0.62)
 	_board.position = vs * 0.5 + Vector2(60, -40) - _iso(Vector2(CityPlanner.N, CityPlanner.N) * 0.5) * _board.scale.x
 	_rebuild_sprites()
+	_rebuild_trees(true)
 	_board.queue_redraw()
+	_lots.queue_redraw()
+	_road_sig = ""
+	_redraw_roads_if_changed()
+	_fx.queue_redraw()
 	_refresh_stats()
 	_show_category(_cat)
 
@@ -137,57 +189,198 @@ func _diamond(t: Vector2i, inset: float = 0.0, size: int = 1) -> PackedVector2Ar
 
 # --- Çizim ----------------------------------------------------------------------------------
 
+func _draw_terrain() -> void:
+	var p: Dictionary = CityPlanner.plan_of(city_id)
+	if p.is_empty():
+		return
+	_cv = _board
+	_cache_coast(p)
+	var n: int = CityPlanner.N
+	var era: int = TechManager.get_era_index()
+	var grass: Texture2D = _jpg("forrest_ground_01")
+	var sand: Texture2D = _jpg("coast_sand_01")
+	var fog: Color = _bg.color
+	# Zemin: şehir ızgarası + çevresindeki kırsal alan (uzaklaştıkça sise karışır)
+	for x: int in range(-MARGIN, n + MARGIN):
+		for y: int in range(-MARGIN, n + MARGIN):
+			var t: Vector2i = Vector2i(x, y)
+			var ct: Vector2i = Vector2i(clampi(x, 0, n - 1), clampi(y, 0, n - 1))
+			var out: float = float(maxi(maxi(-x, x - n + 1), maxi(-y, y - n + 1)))
+			var fade: float = clampf(out / float(MARGIN), 0.0, 1.0)
+			var h: float = float(hash(t) & 255) / 255.0
+			if p["water"].has(ct):
+				continue
+			var col: Color = GRASS_TINT.lerp(GRASS_TINT.darkened(0.12), h * 0.6)
+			var tex: Texture2D = grass
+			if _sand.has(ct) and out < 1.0:
+				tex = sand
+				col = Color(1.0, 0.95, 0.85)
+			col = col.lerp(fog, fade * fade * 0.85)
+			_tex_quad(t, Vector2.ZERO, Vector2(1, 0), Vector2(1, 1), Vector2(0, 1), col, tex, 0.25)
+	# Su (kıyıya yakın açık, açıkta koyu; köpük çizgisi)
+	for x: int in range(-MARGIN, n + MARGIN):
+		for y: int in range(-MARGIN, n + MARGIN):
+			var t: Vector2i = Vector2i(x, y)
+			var ct: Vector2i = Vector2i(clampi(x, 0, n - 1), clampi(y, 0, n - 1))
+			if not p["water"].has(ct):
+				continue
+			var out: float = float(maxi(maxi(-x, x - n + 1), maxi(-y, y - n + 1)))
+			var depth: float = float(_depth.get(ct, 1.0))
+			var col: Color = Color("3d8fb0").lerp(Color("1d5577"), depth).lerp(fog, clampf(out / float(MARGIN), 0.0, 1.0) * 0.8)
+			_cv.draw_colored_polygon(_diamond(t), col)
+			var hh: int = hash(t)
+			if hh % 3 == 0:
+				var c: Vector2 = _iso(Vector2(t) + Vector2(0.2 + float(hh & 7) / 14.0, 0.3 + float((hh >> 3) & 7) / 14.0))
+				_cv.draw_line(c, c + Vector2(9, 0), Color(1, 1, 1, 0.18), 1.2)
+			if out < 1.0:
+				for d: Vector2i in DIRS:
+					var nb: Vector2i = t + d
+					if CityPlanner.in_grid(nb) and not p["water"].has(nb):
+						var e: PackedVector2Array = _edge(t, d, 0.0)
+						_cv.draw_line(e[0], e[1], Color(1, 1, 1, 0.55), 2.0)
+						var e2: PackedVector2Array = _edge(t, d, 0.18)
+						_cv.draw_line(e2[0], e2[1], Color(1, 1, 1, 0.18), 1.5)
 func _draw_board() -> void:
 	var p: Dictionary = CityPlanner.plan_of(city_id)
 	if p.is_empty():
 		return
-	var n: int = CityPlanner.N
+	_cv = _lots
 	var era: int = TechManager.get_era_index()
-	# Zemin
-	for x: int in n:
-		for y: int in n:
-			var t: Vector2i = Vector2i(x, y)
-			var h: int = hash(t) & 255
-			var col: Color
-			if p["water"].has(t):
-				col = Color("2b6a8f").lerp(Color("2f7aa0"), float(h) / 255.0)
-			else:
-				col = Color("5d8a3c").lerp(Color("6a9644"), float(h) / 255.0)
-				if (x + y) % 2 == 0:
-					col = col.darkened(0.03)
-			_board.draw_colored_polygon(_diamond(t), col)
-	# Bölgeler
+	var grass: Texture2D = _jpg("forrest_ground_01")
+	# Parseller: dolu bölgeler ve bina alanları
+	var lawn: Texture2D = grass
+	var paving: Texture2D = _jpg("concrete_wall_007")
+	var gravel: Texture2D = _jpg("dry_ground_01")
+	for oid: int in p["objs"]:
+		var o: Dictionary = p["objs"][oid]
+		var sz: int = int(o["size"])
+		var tex: Texture2D = paving
+		var col: Color = Color(0.92, 0.9, 0.86)
+		if o["kind"] == "z":
+			match String(o["id"]):
+				"r":
+					tex = lawn
+					col = GRASS_TINT.lightened(0.08) if int(o["level"]) == 1 else Color(0.85, 0.84, 0.8)
+					if int(o["level"]) > 1:
+						tex = paving
+				"i":
+					tex = gravel
+					col = Color(0.75, 0.74, 0.72)
+		elif o["id"] in ["park", "farm", "solar_farm"]:
+			tex = lawn
+			col = GRASS_TINT.lightened(0.12)
+		var a: Vector2 = Vector2(o["pos"])
+		var q: PackedVector2Array = [_iso(a + Vector2(0.04, 0.04)), _iso(a + Vector2(sz - 0.04, 0.04)), _iso(a + Vector2(sz - 0.04, sz - 0.04)), _iso(a + Vector2(0.04, sz - 0.04))]
+		_cv.draw_colored_polygon(q, col, _uvs(q, a, 0.25, sz), tex)
+		q.append(q[0])
+		_cv.draw_polyline(q, Color(0, 0, 0, 0.18), 1.0)
+	# Boş bölgeler: hafif renk + kesikli sınır
 	for t: Vector2i in p["zones"]:
+		if p["occ"].has(t):
+			continue
 		var zc: Color = CityPlanner.ZONES[p["zones"][t]]["color"]
-		var built: bool = p["occ"].has(t)
-		_board.draw_colored_polygon(_diamond(t, 0.08), Color(zc.r, zc.g, zc.b, 0.12 if built else 0.32))
-		if not built:
-			var d: PackedVector2Array = _diamond(t, 0.08)
-			d.append(d[0])
-			_board.draw_polyline(d, Color(zc.r, zc.g, zc.b, 0.7), 1.2)
-	# Yollar
-	var road_col: Color = Color("8a7458") if era == 0 else Color("3d4248")
-	var mark: Color = Color(0.9, 0.85, 0.6, 0.55) if era == 0 else Color(0.95, 0.85, 0.35, 0.8)
+		_cv.draw_colored_polygon(_diamond(t, 0.1), Color(zc.r, zc.g, zc.b, 0.16))
+		var d: PackedVector2Array = _diamond(t, 0.1)
+		for k: int in 4:
+			_cv.draw_dashed_line(d[k], d[(k + 1) % 4], Color(zc.r, zc.g, zc.b, 0.75), 1.2, 3.0)
+
+
+## Yollar: doku, kaldırım, şerit çizgileri, yaya geçitleri; kenardaki yollar haritadan dışarı uzar.
+func _draw_roads() -> void:
+	var p: Dictionary = CityPlanner.plan_of(city_id)
+	if p.is_empty():
+		return
+	_cv = _roads
+	var era: int = TechManager.get_era_index()
+	var n: int = CityPlanner.N
+	var asphalt: Texture2D = _jpg("asphalt_04")
+	var dirt: Texture2D = _jpg("coast_sand_01")
+	var walk: Texture2D = _jpg("concrete_wall_007")
+	var fog: Color = _bg.color
+	var tiles: Dictionary = {}
 	for t: Vector2i in p["roads"]:
-		var av: bool = int(p["roads"][t]) >= 2
-		_board.draw_colored_polygon(_diamond(t), road_col.darkened(0.25) if not av else Color("9ca3af"))
-		_board.draw_colored_polygon(_diamond(t, 0.07 if not av else 0.04), road_col if not av else road_col.darkened(0.15))
-	for t: Vector2i in p["roads"]:
-		var c: Vector2 = _iso(Vector2(t) + Vector2(0.5, 0.5))
-		var any: bool = false
+		tiles[t] = int(p["roads"][t])
+		# Kenara değen yollar şehir dışına (gri tonla sise doğru) devam eder.
 		for d: Vector2i in DIRS:
-			if p["roads"].has(t + d):
-				any = true
-				var e: Vector2 = _iso(Vector2(t) + Vector2(0.5, 0.5) + Vector2(d) * 0.5)
-				if int(p["roads"][t]) >= 2:
-					_board.draw_line(c, e, Color(0.85, 0.85, 0.8, 0.9), 2.2)
-				elif era == 0:
-					_board.draw_line(c, e, mark, 1.0)
-				else:
-					_board.draw_dashed_line(c, e, mark, 1.4, 4.0)
-		if not any:
-			_board.draw_circle(c, 2.0, mark)
-	# Katman
+			var nb: Vector2i = t + d
+			if not CityPlanner.in_grid(nb) and not p["water"].has(t):
+				for k: int in MARGIN:
+					tiles[nb + d * k] = int(p["roads"][t])
+	for t: Vector2i in tiles:
+		var lvl: int = tiles[t]
+		var out: float = float(maxi(maxi(-t.x, t.x - n + 1), maxi(-t.y, t.y - n + 1)))
+		var fade: float = clampf(out / float(MARGIN), 0.0, 1.0)
+		var conn: Array[Vector2i] = []
+		for d: Vector2i in DIRS:
+			if tiles.has(t + d):
+				conn.append(d)
+		if era == 0 and lvl < 2:
+			_tex_quad(t, Vector2.ZERO, Vector2(1, 0), Vector2(1, 1), Vector2(0, 1), Color(0.78, 0.68, 0.55).lerp(fog, fade * 0.8), dirt, 0.25)
+			for d: Vector2i in DIRS:
+				if not conn.has(d):
+					var e: PackedVector2Array = _edge(t, d, 0.03)
+					_cv.draw_line(e[0], e[1], Color(0.3, 0.38, 0.2, 0.5 * (1.0 - fade)), 2.0)
+			continue
+		var acol: Color = Color(0.55, 0.56, 0.58).lerp(fog, fade * 0.8)
+		_tex_quad(t, Vector2.ZERO, Vector2(1, 0), Vector2(1, 1), Vector2(0, 1), acol, asphalt, 0.5)
+		# Kaldırımlar (yolu olmayan kenarlarda)
+		var sw: float = 0.13 if lvl < 2 else 0.08
+		for d: Vector2i in DIRS:
+			if conn.has(d):
+				continue
+			var a: Vector2
+			var b: Vector2
+			var c: Vector2
+			var e: Vector2
+			match d:
+				Vector2i(-1, 0):
+					a = Vector2(0, 0); b = Vector2(0, 1); c = Vector2(sw, 1); e = Vector2(sw, 0)
+				Vector2i(1, 0):
+					a = Vector2(1, 0); b = Vector2(1, 1); c = Vector2(1 - sw, 1); e = Vector2(1 - sw, 0)
+				Vector2i(0, -1):
+					a = Vector2(0, 0); b = Vector2(1, 0); c = Vector2(1, sw); e = Vector2(0, sw)
+				_:
+					a = Vector2(0, 1); b = Vector2(1, 1); c = Vector2(1, 1 - sw); e = Vector2(0, 1 - sw)
+			_tex_quad(t, a, b, c, e, Color(0.88, 0.87, 0.84).lerp(fog, fade * 0.8), walk, 0.5)
+			var tt: Vector2 = Vector2(t)
+			_cv.draw_line(_iso(tt + c), _iso(tt + e), Color(0.35, 0.35, 0.36, 0.7 * (1.0 - fade)), 1.0)
+		if fade > 0.6:
+			continue
+		var ctr: Vector2 = Vector2(t) + Vector2(0.5, 0.5)
+		var straight: bool = conn.size() == 2 and conn[0] == -conn[1]
+		if conn.size() >= 3:
+			# Kavşak: yaya geçitleri
+			for d: Vector2i in conn:
+				var dv: Vector2 = Vector2(d)
+				var side: Vector2 = Vector2(-dv.y, dv.x)
+				for k: int in 5:
+					var off: float = -0.32 + k * 0.16
+					var p0: Vector2 = ctr + dv * 0.36 + side * off
+					_cv.draw_line(_iso(p0 - dv * 0.06), _iso(p0 + dv * 0.06), Color(0.95, 0.95, 0.92, 0.85), 2.0)
+		elif straight or conn.size() == 1:
+			var dv2: Vector2 = Vector2(conn[0])
+			if lvl >= 2:
+				# Bulvar: yeşil orta refüj + şerit çizgileri
+				var side2: Vector2 = Vector2(-dv2.y, dv2.x)
+				var m0: Vector2 = ctr - dv2 * 0.5
+				var m1: Vector2 = ctr + dv2 * 0.5
+				_cv.draw_colored_polygon(PackedVector2Array([_iso(m0 - side2 * 0.05), _iso(m1 - side2 * 0.05), _iso(m1 + side2 * 0.05), _iso(m0 + side2 * 0.05)]), Color("5a8a3a"))
+				for so: float in [-0.25, 0.25]:
+					_cv.draw_dashed_line(_iso(m0 + side2 * so), _iso(m1 + side2 * so), Color(1, 1, 1, 0.7), 1.0, 4.0)
+			else:
+				_cv.draw_dashed_line(_iso(ctr - dv2 * 0.5), _iso(ctr + dv2 * 0.5), Color(0.98, 0.85, 0.3, 0.85), 1.3, 5.0)
+		elif conn.size() == 2:
+			# Viraj: ince orta çizgi
+			_cv.draw_line(_iso(ctr + Vector2(conn[0]) * 0.5), _iso(ctr), Color(0.98, 0.85, 0.3, 0.6), 1.2)
+			_cv.draw_line(_iso(ctr), _iso(ctr + Vector2(conn[1]) * 0.5), Color(0.98, 0.85, 0.3, 0.6), 1.2)
+
+
+## Önizleme, imleç, seçim ve bilgi katmanları (sık güncellenen üst katman).
+func _draw_fx() -> void:
+	var p: Dictionary = CityPlanner.plan_of(city_id)
+	if p.is_empty():
+		return
+	_cv = _fx
 	if overlay == "traffic":
 		var tr: Dictionary = p.get("traffic", {})
 		for t: Vector2i in p["roads"]:
@@ -195,31 +388,85 @@ func _draw_board() -> void:
 			var col: Color = Color(0.2, 0.85, 0.35).lerp(Color(1.0, 0.85, 0.1), clampf(cg / 0.8, 0.0, 1.0))
 			if cg > 0.8:
 				col = Color(1.0, 0.85, 0.1).lerp(Color(0.9, 0.1, 0.1), clampf((cg - 0.8) / 0.6, 0.0, 1.0))
-			_board.draw_colored_polygon(_diamond(t, 0.1), Color(col.r, col.g, col.b, 0.75))
+			_cv.draw_colored_polygon(_diamond(t, 0.06), Color(col.r, col.g, col.b, 0.8))
 	elif overlay != "":
 		_draw_overlay(p)
 	_draw_lines(p)
-	# Önizleme
+	_draw_draft(p)
 	if not _preview.is_empty():
 		var pc: Color = Color(0.3, 1.0, 0.4, 0.45) if _preview_ok else Color(1.0, 0.3, 0.3, 0.45)
 		if tool == "bulldoze":
 			pc = Color(1.0, 0.45, 0.2, 0.45)
 		for t: Vector2i in _preview:
 			if CityPlanner.in_grid(t):
-				_board.draw_colored_polygon(_diamond(t, 0.04), pc)
+				_cv.draw_colored_polygon(_diamond(t, 0.04), pc)
 	elif CityPlanner.in_grid(_hover):
 		var d2: PackedVector2Array = _diamond(_hover)
 		d2.append(d2[0])
-		_board.draw_polyline(d2, Color(1, 1, 1, 0.6), 1.5)
-	# Seçili nesne
+		_cv.draw_polyline(d2, Color(1, 1, 1, 0.7), 1.5)
 	if _selected_oid != 0 and p["objs"].has(_selected_oid):
 		var o: Dictionary = p["objs"][_selected_oid]
 		var d3: PackedVector2Array = _diamond(o["pos"], 0.0, int(o["size"]))
 		d3.append(d3[0])
-		_board.draw_polyline(d3, Color("fde047"), 2.5)
+		_cv.draw_polyline(d3, Color("fde047"), 2.5)
 		var sv: String = String(CityPlanner.pdef(String(o["id"])).get("service", ""))
 		if sv != "":
 			_draw_radius(o, Color("fde047"))
+
+
+# --- Çizim yardımcıları -----------------------------------------------------------------
+
+func _jpg(name: String) -> Texture2D:
+	var key: String = "jpg:" + name
+	if not _tex_cache.has(key):
+		_tex_cache[key] = load("res://assets/textures/%s.jpg" % name)
+	return _tex_cache[key]
+
+
+## Kare içi dörtgen (kare-yerel köşeler 0..1), dünya ölçeğinde döşenen doku ile.
+func _tex_quad(t: Vector2i, a: Vector2, b: Vector2, c: Vector2, d: Vector2, col: Color, tex: Texture2D, k: float) -> void:
+	var tt: Vector2 = Vector2(t)
+	var pts: PackedVector2Array = [_iso(tt + a), _iso(tt + b), _iso(tt + c), _iso(tt + d)]
+	var uv: PackedVector2Array = [(tt + a) * k, (tt + b) * k, (tt + c) * k, (tt + d) * k]
+	_cv.draw_colored_polygon(pts, col, uv, tex)
+
+
+func _uvs(q: PackedVector2Array, a: Vector2, k: float, sz: int) -> PackedVector2Array:
+	return PackedVector2Array([a * k, (a + Vector2(sz, 0)) * k, (a + Vector2(sz, sz)) * k, (a + Vector2(0, sz)) * k])
+
+
+## Kare kenarı (d yönündeki komşuya bakan), içeri doğru inset kadar kaydırılmış.
+func _edge(t: Vector2i, d: Vector2i, inset: float) -> PackedVector2Array:
+	var tt: Vector2 = Vector2(t)
+	var a: Vector2
+	var b: Vector2
+	match d:
+		Vector2i(-1, 0):
+			a = Vector2(inset, 0); b = Vector2(inset, 1)
+		Vector2i(1, 0):
+			a = Vector2(1 - inset, 0); b = Vector2(1 - inset, 1)
+		Vector2i(0, -1):
+			a = Vector2(0, inset); b = Vector2(1, inset)
+		_:
+			a = Vector2(0, 1 - inset); b = Vector2(1, 1 - inset)
+	return PackedVector2Array([_iso(tt + a), _iso(tt + b)])
+
+
+func _near_water(p: Dictionary, t: Vector2i, r: int) -> bool:
+	for dx: int in range(-r, r + 1):
+		for dy: int in range(-r, r + 1):
+			if p["water"].has(t + Vector2i(dx, dy)):
+				return true
+	return false
+
+
+func _near_land(p: Dictionary, t: Vector2i, r: int) -> bool:
+	for dx: int in range(-r, r + 1):
+		for dy: int in range(-r, r + 1):
+			var q: Vector2i = t + Vector2i(dx, dy)
+			if CityPlanner.in_grid(q) and not p["water"].has(q):
+				return true
+	return false
 
 
 func _draw_radius(o: Dictionary, col: Color) -> void:
@@ -230,7 +477,7 @@ func _draw_radius(o: Dictionary, col: Color) -> void:
 	for i: int in 49:
 		var a: float = TAU * i / 48.0
 		pts.append(_iso(ctr + Vector2(cos(a), sin(a)) * r))
-	_board.draw_polyline(pts, col, 2.0)
+	_cv.draw_polyline(pts, col, 2.0)
 
 
 func _draw_overlay(p: Dictionary) -> void:
@@ -245,7 +492,7 @@ func _draw_overlay(p: Dictionary) -> void:
 			continue
 		var col: Color = _overlay_color(o)
 		if col.a > 0.0:
-			_board.draw_colored_polygon(_diamond(o["pos"], 0.0), Color(col.r, col.g, col.b, 0.55))
+			_cv.draw_colored_polygon(_diamond(o["pos"], 0.0), Color(col.r, col.g, col.b, 0.55))
 
 
 ## Katman rengi (alfa 0 = bu nesne için renk yok).
@@ -363,7 +610,7 @@ func _build_hud() -> void:
 		b.pressed.connect(func() -> void:
 			overlay = key
 			_apply_tint()
-			_board.queue_redraw())
+			_fx.queue_redraw())
 		ovg.add_child(b)
 	# Alt: araç çubuğu
 	var bar: PanelContainer = PanelContainer.new()
@@ -470,7 +717,7 @@ func _tool_tile(key: String) -> void:
 						n += 1
 				return "" if n >= 2 else "Önce 2 durak kur"
 	var b: Button = Button.new()
-	b.custom_minimum_size = Vector2(124, 78)
+	b.custom_minimum_size = Vector2(128, 86)
 	b.toggle_mode = true
 	b.button_pressed = tool == key
 	b.tooltip_text = tip
@@ -484,7 +731,7 @@ func _tool_tile(key: String) -> void:
 	b.add_child(v)
 	var ic: TextureRect = TextureRect.new()
 	ic.texture = icon_tex
-	ic.custom_minimum_size = Vector2(0, 28)
+	ic.custom_minimum_size = Vector2(0, 36)
 	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -522,7 +769,7 @@ func _set_tool(t: String) -> void:
 			if CATEGORIES[_cat][1][i] == t and i < _tiles.size():
 				(_tiles[i]["btn"] as Button).set_pressed_no_signal(true)
 	_update_preview()
-	_board.queue_redraw()
+	_fx.queue_redraw()
 
 
 func _refresh_stats() -> void:
@@ -651,7 +898,7 @@ func _on_input(ev: InputEvent) -> void:
 		if t != _hover:
 			_hover = t
 			_update_preview()
-			_board.queue_redraw()
+			_fx.queue_redraw()
 	elif ev is InputEventMouseButton:
 		var mb: InputEventMouseButton = ev
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
@@ -685,7 +932,7 @@ func _on_input(ev: InputEvent) -> void:
 				_apply(_drag_from, t)
 				_drag_from = Vector2i(-1, -1)
 				_update_preview()
-			_board.queue_redraw()
+			_fx.queue_redraw()
 
 
 func _unhandled_key_input(ev: InputEvent) -> void:
@@ -699,7 +946,7 @@ func _unhandled_key_input(ev: InputEvent) -> void:
 		if not _line_draft.is_empty():
 			_line_draft.clear()
 			_update_preview()
-			_board.queue_redraw()
+			_fx.queue_redraw()
 		elif tool != "":
 			_set_tool("")
 		else:
@@ -833,7 +1080,7 @@ func _finish_line() -> void:
 	_line_draft.clear()
 	_update_preview()
 	_show_lines()
-	_board.queue_redraw()
+	_fx.queue_redraw()
 
 
 func _line_row(i: int, ln: Dictionary) -> void:
@@ -900,22 +1147,23 @@ func _draw_lines(p: Dictionary) -> void:
 		match String(ln["kind"]):
 			"metro":
 				for i: int in poly.size() - 1:
-					_board.draw_dashed_line(poly[i], poly[i + 1], Color(col.r, col.g, col.b, 0.85), 4.0, 10.0)
+					_cv.draw_dashed_line(poly[i], poly[i + 1], Color(col.r, col.g, col.b, 0.85), 4.0, 10.0)
 			"rail":
-				_board.draw_polyline(poly, Color("4b3a2a"), 7.0)
-				_board.draw_polyline(poly, Color("c0c4c8"), 3.0)
+				_cv.draw_polyline(poly, Color("4b3a2a"), 7.0)
+				_cv.draw_polyline(poly, Color("c0c4c8"), 3.0)
 				for i: int in poly.size() - 1:
-					_board.draw_dashed_line(poly[i], poly[i + 1], Color("3f2d1e"), 7.0, 3.0)
-				_board.draw_polyline(poly, Color(col.r, col.g, col.b, 0.8), 1.5)
+					_cv.draw_dashed_line(poly[i], poly[i + 1], Color("3f2d1e"), 7.0, 3.0)
+				_cv.draw_polyline(poly, Color(col.r, col.g, col.b, 0.8), 1.5)
 			_:
-				_board.draw_polyline(poly, Color(col.r, col.g, col.b, 0.8), 3.0)
+				_cv.draw_polyline(poly, Color(col.r, col.g, col.b, 0.8), 3.0)
 		for soid: int in ln["stops"]:
 			if p["objs"].has(soid):
 				var o: Dictionary = p["objs"][soid]
 				var c: Vector2 = _iso(Vector2(o["pos"]) + Vector2(o["size"], o["size"]) * 0.5)
-				_board.draw_circle(c, 7.0, Color.WHITE)
-				_board.draw_circle(c, 5.0, col)
-	# Çizilmekte olan hat
+				_cv.draw_circle(c, 7.0, Color.WHITE)
+				_cv.draw_circle(c, 5.0, col)
+
+func _draw_draft(p: Dictionary) -> void:
 	if tool.begins_with("line:") and not _line_draft.is_empty():
 		var col2: Color = Color("fde047")
 		var prev: Vector2 = Vector2.ZERO
@@ -925,11 +1173,11 @@ func _draw_lines(p: Dictionary) -> void:
 				continue
 			var c: Vector2 = _iso(Vector2(o["pos"]) + Vector2(o["size"], o["size"]) * 0.5)
 			if i > 0:
-				_board.draw_line(prev, c, col2, 3.0)
-			_board.draw_circle(c, 8.0, col2)
+				_cv.draw_line(prev, c, col2, 3.0)
+			_cv.draw_circle(c, 8.0, col2)
 			prev = c
 		if CityPlanner.in_grid(_hover):
-			_board.draw_dashed_line(prev, _iso(Vector2(_hover) + Vector2(0.5, 0.5)), Color(col2.r, col2.g, col2.b, 0.6), 2.0, 6.0)
+			_cv.draw_dashed_line(prev, _iso(Vector2(_hover) + Vector2(0.5, 0.5)), Color(col2.r, col2.g, col2.b, 0.6), 2.0, 6.0)
 
 
 ## Hareketli araçlar: hatlardaki tramvay/otobüs, metro ve trenler; yollardaki arabalar.
@@ -941,9 +1189,14 @@ func _draw_anim() -> void:
 	var era: int = TechManager.get_era_index()
 	# Arabalar (trafik yoğunluğuna göre)
 	var tr: Dictionary = p.get("traffic", {})
+	var vis: Rect2 = Rect2(-_board.position / _board.scale.x, get_viewport().get_visible_rect().size / _board.scale.x).grow(40.0)
+	var budget: int = 900
+	var detail: bool = _board.scale.x >= 0.55
 	for t: Vector2i in tr:
 		var cg: float = float(tr[t])
-		if cg < 0.12:
+		if cg < 0.12 or budget <= 0:
+			continue
+		if not vis.has_point(_iso(Vector2(t) + Vector2(0.5, 0.5))):
 			continue
 		var axis_x: bool = p["roads"].has(t + Vector2i(1, 0)) or p["roads"].has(t + Vector2i(-1, 0))
 		var dir: Vector2 = Vector2(1, 0) if axis_x else Vector2(0, 1)
@@ -951,14 +1204,16 @@ func _draw_anim() -> void:
 		var n: int = mini(4, 1 + int(cg * 2.5))
 		var speed: float = 0.6 / (1.0 + cg * cg * 2.0)
 		var h: int = hash(t)
+		budget -= n
 		for k: int in n:
 			var lane: float = 1.0 if k % 2 == 0 else -1.0
 			var f: float = fposmod(time * speed * lane + float((h >> (k * 3)) & 63) / 63.0 + k * 0.37, 1.0)
 			var pos: Vector2 = Vector2(t) + Vector2(0.5, 0.5) + dir * (f - 0.5) + side * 0.17 * lane
-			if era == 0 and k % 3 == 2:
-				_vehicle(pos, dir, 0.22, 0.12, Color("6b4f2e"), 3.0)   # at arabası
+			var cc: Color = Color("6b4f2e") if era == 0 and k % 3 == 2 else CAR_COLORS[(h + k) % CAR_COLORS.size()]
+			if detail:
+				_vehicle(pos, dir, 0.24, 0.13, cc, 4.0)
 			else:
-				_vehicle(pos, dir, 0.24, 0.13, CAR_COLORS[(h + k) % CAR_COLORS.size()], 4.0)
+				_anim.draw_colored_polygon(_car_quad(pos, dir, 0.24, 0.13), cc)
 	# Hat araçları
 	for ln: Dictionary in p.get("lines", []):
 		if not CityPlanner.line_active(p, ln):
@@ -1012,11 +1267,125 @@ func _vehicle(pos: Vector2, dir: Vector2, length: float, width: float, col: Colo
 	var top: PackedVector2Array = []
 	for q: Vector2 in base:
 		top.append(q + up)
-	_anim.draw_colored_polygon(base, Color(0, 0, 0, 0.25 * col.a))
-	# Yan yüzler (ekrana bakan iki yüz)
+	# Gövde: alt taban ile üst yüzün ekrandaki kapsayan altıgeni (koyu), üstüne tavan.
+	var lo: int = 0
 	for i: int in 4:
-		var a: Vector2 = base[i]
-		var b: Vector2 = base[(i + 1) % 4]
-		if (a.y + b.y) * 0.5 >= _iso(pos).y - 0.01:
-			_anim.draw_colored_polygon(PackedVector2Array([a, b, b + up, a + up]), col.darkened(0.3))
+		if base[i].y > base[lo].y:
+			lo = i
+	var body: PackedVector2Array = [base[(lo + 3) % 4], base[lo], base[(lo + 1) % 4], top[(lo + 1) % 4], top[(lo + 2) % 4], top[(lo + 3) % 4]]
+	_anim.draw_colored_polygon(body, col.darkened(0.35))
 	_anim.draw_colored_polygon(top, col.lightened(0.1))
+
+
+# --- Ağaçlar ------------------------------------------------------------------------------
+
+const TREE_KINDS: Array = [
+	["tree_a", Vector2(0, -68), 0.12], ["tree_a", Vector2(0, -68), 0.1], ["pine_0", Vector2(0, -72), 0.17],
+	["pine_1", Vector2(0, -72), 0.17], ["pine_2", Vector2(0, -72), 0.15], ["shrub_a", Vector2(0, -30), 0.2],
+]
+var _outer_city: int = -2
+
+
+## Ağaçlar: şehrin çevresindeki kırsalda ve ızgaradaki boş (bölgelenmemiş) karelerde.
+func _rebuild_trees(outer: bool) -> void:
+	var p: Dictionary = CityPlanner.plan_of(city_id)
+	if p.is_empty():
+		return
+	var n: int = CityPlanner.N
+	if outer or _outer_city != city_id:
+		_outer_city = city_id
+		for ch: Node in _trees.get_children():
+			ch.queue_free()
+		for x: int in range(-MARGIN, n + MARGIN):
+			for y: int in range(-MARGIN, n + MARGIN):
+				var t: Vector2i = Vector2i(x, y)
+				if CityPlanner.in_grid(t):
+					continue
+				var ct: Vector2i = Vector2i(clampi(x, 0, n - 1), clampi(y, 0, n - 1))
+				if p["water"].has(ct) or _near_water(p, ct, 1):
+					continue
+				if p["roads"].has(ct) and (x == ct.x or y == ct.y):
+					continue   # şehir dışına uzanan yolların üstü boş kalsın
+				var out: int = maxi(maxi(-x, x - n + 1), maxi(-y, y - n + 1))
+				_plant(t, 0.22 + 0.25 * minf(1.0, out / 6.0), false, out)
+	for ch: Node in _trees.get_children():
+		if ch.has_meta("inner"):
+			ch.queue_free()
+	for x: int in n:
+		for y: int in n:
+			var t: Vector2i = Vector2i(x, y)
+			if p["roads"].has(t) or p["occ"].has(t) or p["zones"].has(t) or p["water"].has(t):
+				continue
+			var crowd: int = 0
+			for d: Vector2i in DIRS:
+				if p["roads"].has(t + d) or p["occ"].has(t + d):
+					crowd += 1
+			_plant(t, 0.28 if crowd == 0 else 0.12, true, 0)
+
+
+func _plant(t: Vector2i, density: float, inner: bool, out: int) -> void:
+	var h: int = hash(t * 131 + Vector2i(city_id, 7))
+	var count: int = 1 + (h & 1) + (1 if out > 3 else 0)
+	for k: int in count:
+		var r: float = float((h >> (k * 5 + 2)) & 1023) / 1023.0
+		if r > density:
+			continue
+		var kind: Array = TREE_KINDS[(h >> (k * 3 + 12)) % TREE_KINDS.size()]
+		if out > 8 and kind[0] == "tree_a":
+			kind = TREE_KINDS[2 + (h % 3)]   # uzakta çam ormanı
+		var spr: Sprite2D = Sprite2D.new()
+		spr.texture = _tree_tex(kind[0])
+		spr.offset = kind[1]
+		var sc: float = float(kind[2]) * (0.85 + 0.3 * float((h >> (k + 20)) & 15) / 15.0)
+		spr.scale = Vector2(sc * (-1.0 if (h >> (k + 9)) & 1 else 1.0), sc)
+		var jx: float = 0.25 + 0.5 * float((h >> (k * 4 + 1)) & 15) / 15.0
+		var jy: float = 0.25 + 0.5 * float((h >> (k * 4 + 17)) & 15) / 15.0
+		spr.position = _iso(Vector2(t) + Vector2(jx, jy))
+		var fade: float = clampf(float(out) / float(MARGIN), 0.0, 1.0)
+		var base: Color = Color(0.62, 0.85, 0.45) if kind[0] == "tree_a" else Color(1, 1, 1)
+		spr.modulate = base.lerp(_bg.color, fade * fade * 0.8)
+		if inner:
+			spr.set_meta("inner", true)
+		_trees.add_child(spr)
+
+
+func _tree_tex(name: String) -> Texture2D:
+	var key: String = "tree:" + name
+	if not _tex_cache.has(key):
+		_tex_cache[key] = load("res://assets/sprites/%s.png" % name)
+	return _tex_cache[key]
+
+
+## Kıyı önbelleği: kumsal kareleri ve su derinliği (şehir başına bir kez).
+func _cache_coast(p: Dictionary) -> void:
+	_sand.clear()
+	_depth.clear()
+	var n: int = CityPlanner.N
+	for x: int in n:
+		for y: int in n:
+			var t: Vector2i = Vector2i(x, y)
+			if p["water"].has(t):
+				var depth: float = 0.0
+				for r: int in range(1, 5):
+					if not _near_land(p, t, r):
+						depth = float(r) / 4.0
+				_depth[t] = depth
+			elif _near_water(p, t, 1):
+				_sand[t] = true
+
+
+func _redraw_roads_if_changed() -> void:
+	var p: Dictionary = CityPlanner.plan_of(city_id)
+	var sum: int = 0
+	for t: Vector2i in p.get("roads", {}):
+		sum += (t.x * 73 + t.y * 31) * int(p["roads"][t])
+	var sig: String = "%d:%d:%d:%d" % [city_id, TechManager.get_era_index(), p.get("roads", {}).size(), sum]
+	if sig != _road_sig:
+		_road_sig = sig
+		_roads.queue_redraw()
+
+
+func _car_quad(pos: Vector2, dir: Vector2, length: float, width: float) -> PackedVector2Array:
+	var f: Vector2 = dir * length * 0.5
+	var sd: Vector2 = Vector2(-dir.y, dir.x) * width * 0.5
+	return PackedVector2Array([_iso(pos - f - sd), _iso(pos + f - sd), _iso(pos + f + sd), _iso(pos - f + sd)])
