@@ -101,6 +101,8 @@ func manpower_cap(c: Dictionary) -> float:
 
 
 func pop_cap(c: Dictionary) -> float:
+	if CityPlanner.has_plan(int(c["id"])):   # planlı şehir: konut kapasitesi belirler
+		return minf(CityPlanner.housing(int(c["id"])), MAX_POP_CAP * 1.5)
 	var farms: int = c["buildings"].get("farm", 0)
 	return minf(BASE_POP_CAP + farms * POP_CAP_PER_FARM, MAX_POP_CAP)
 
@@ -189,6 +191,10 @@ func _compute_rates(id: int) -> Dictionary:
 			bsum[k] += float(effects[k]) * c["buildings"][b]
 	var base: Dictionary = c["base"]
 	var gm: Node = GameManager
+	var plan: Dictionary = CityPlanner.outputs(id)
+	if not plan.is_empty():
+		bsum["gold"] += float(plan["gold"]) / eff
+		bsum["industry"] += float(plan["industry"]) / eff
 
 	var food_prod: float = (base["food"] + bsum["food"] * eff) \
 		* gm.get_ideology_modifier(ideo, "agriculture") * (1.0 + TechManager.bonus(f, "food_mult")) * ai_mult * unrest \
@@ -255,22 +261,31 @@ func can_build(city_id: int, bid: String) -> String:
 		return "Teknoloji gerekli"
 	if GameManager.buildings[bid].get("requires_coast", false) and not NavalManager.is_coastal(city_id):
 		return "Yalnız kıyı şehri"
-	if building_count(c) + c["queue"].size() >= slots(c):
+	var planned: bool = CityPlanner.has_plan(city_id)
+	if GameManager.buildings[bid].get("civic", false) and not planned:
+		return "Yalnız şehir planında"
+	if not planned and building_count(c) + c["queue"].size() >= slots(c):
 		return "Boş alan yok"
-	if c["queue"].size() >= MAX_QUEUE:
+	if c["queue"].size() >= (MAX_QUEUE + 2 if planned else MAX_QUEUE):
 		return "İnşaat kuyruğu dolu"
 	if not can_afford(f, GameManager.buildings[bid]["cost"]):
 		return "Yetersiz kaynak"
 	return ""
 
 
-func start_build(city_id: int, bid: String) -> String:
+func start_build(city_id: int, bid: String, spot: Vector2i = Vector2i(-1, -1)) -> String:
 	var err: String = can_build(city_id, bid)
 	if err != "":
 		return err
 	var c: Dictionary = cities[city_id]
+	var item: Dictionary = { "building": bid, "remaining": build_months(c["owner"], bid) }
+	if CityPlanner.has_plan(city_id):
+		var oid: int = CityPlanner.reserve(city_id, bid, spot)
+		if oid < 0:
+			return "Şehir planında yola bitişik uygun yer yok" if spot.x < 0 else "Buraya kurulamaz"
+		item["plan_obj"] = oid
 	spend(c["owner"], GameManager.buildings[bid]["cost"])
-	c["queue"].append({ "building": bid, "remaining": build_months(c["owner"], bid) })
+	c["queue"].append(item)
 	city_changed.emit(city_id)
 	invalidate()
 	return ""
@@ -327,6 +342,12 @@ func _month_city(id: int) -> void:
 			c["queue"].pop_front()
 			var bid: String = item["building"]
 			c["buildings"][bid] = c["buildings"].get(bid, 0) + 1
+			if CityPlanner.has_plan(id):
+				var oid: int = int(item.get("plan_obj", -1))
+				if oid < 0:
+					oid = CityPlanner.reserve(id, bid)
+				if oid >= 0:
+					CityPlanner.complete(id, oid)
 			if f == GameManager.PLAYER_ID:
 				GameManager.notify("%s: %s tamamlandı." % [c["name"], GameManager.buildings[bid]["name"]], "good")
 		city_changed.emit(id)
@@ -350,6 +371,7 @@ func _month_city(id: int) -> void:
 	target += EventManager.add("stability_add", f)
 	target += FinanceManager.policy_stability(f) + MilitaryManager.mob(f, "stability")
 	target -= MilitaryManager.get_exhaustion(f) * 0.12
+	target += float(CityPlanner.outputs(id).get("stability", 0.0))
 	c["stability"] = move_toward(c["stability"], clampf(target, 0.0, 100.0), 2.0)
 
 	var is_player: bool = f == GameManager.PLAYER_ID

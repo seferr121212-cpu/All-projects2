@@ -1,6 +1,7 @@
 extends Node2D
 ## Ana harita: zemin (TileMapLayer), 10 şehir, kamera ve HUD bağlantısı.
 
+signal city_plan_requested(city_id: int)
 signal city_selected(city: City)
 signal selection_cleared
 signal province_selected(pid: int)
@@ -119,6 +120,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		for city: City in cities:
 			if city.contains_point(world_pos):
 				_select_city(city)
+				if event.double_click and CityPlanner.has_plan(city.city_id):
+					city_plan_requested.emit(city.city_id)
 				return
 		_clear_selection()
 		var pid: int = BorderManager.province_at(world_pos) if BorderManager.active else -1
@@ -257,6 +260,7 @@ func _spawn_cities() -> void:
 	MilitaryManager.reset()
 	FinanceManager.reset()
 	AIController.reset()
+	CityPlanner.reset()
 	if not _map_data.is_empty():
 		BorderManager.setup(_map_data, _city_of_map)
 		NavalManager.setup(_map_data, _city_of_map)
@@ -274,6 +278,7 @@ func _spawn_cities() -> void:
 		_cities_root.add_child(city)
 		city.setup(d["id"], d["name"])
 		cities.append(city)
+	CityPlanner.setup_player_cities()
 
 
 ## Rastgele ama birbirine MIN_CITY_DISTANCE'tan yakın olmayan konumlar.

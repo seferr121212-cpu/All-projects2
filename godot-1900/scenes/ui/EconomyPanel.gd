@@ -49,7 +49,7 @@ func _budget(b: VBoxContainer) -> void:
 	UIKit.kv(ic, "Toplam gelir", "+%.1f" % gross, UIKit.GOOD)
 	var ec: VBoxContainer = UIKit.card(row, "Gider (altın/ay)", UIKit.BAD)
 	ec.get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var en: Dictionary = { "army": "Ordu bakımı", "navy": "Donanma bakımı", "border": "Sınır birlikleri", "interest": "Kredi faizi" }
+	var en: Dictionary = { "army": "Ordu bakımı", "navy": "Donanma bakımı", "border": "Sınır birlikleri", "interest": "Kredi faizi", "city": "Şehir hizmetleri" }
 	for k: String in en:
 		UIKit.bar_row(ec, en[k], exd[k] / top, UIKit.BAD, ("−%.1f" % exd[k]) if exd[k] > 0.05 else "—")
 	UIKit.kv(ec, "Toplam gider", "−%.1f" % spend, UIKit.BAD)

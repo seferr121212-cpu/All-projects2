@@ -10,7 +10,14 @@
   "effects": {
    "food": 2.0
   },
-  "requires_tech": ""
+  "requires_tech": "",
+  "plan": {
+   "size": 2,
+   "power": 0,
+   "water": -1,
+   "jobs": 2500,
+   "pollution": 0
+  }
  },
  "factory": {
   "name": "Fabrika",
@@ -23,7 +30,15 @@
   "effects": {
    "industry": 3.0
   },
-  "requires_tech": ""
+  "requires_tech": "",
+  "plan": {
+   "size": 2,
+   "power": -4,
+   "water": -1,
+   "jobs": 4000,
+   "pollution": 0.35,
+   "radius": 5
+  }
  },
  "university": {
   "name": "Üniversite",
@@ -36,7 +51,15 @@
   "effects": {
    "science": 2.0
   },
-  "requires_tech": ""
+  "requires_tech": "",
+  "plan": {
+   "size": 2,
+   "power": -3,
+   "water": -1,
+   "jobs": 1500,
+   "service": "education",
+   "radius": 14
+  }
  },
  "barracks": {
   "name": "Kışla",
@@ -49,7 +72,15 @@
   "effects": {
    "manpower": 1.0
   },
-  "requires_tech": ""
+  "requires_tech": "",
+  "plan": {
+   "size": 2,
+   "power": -2,
+   "water": -1,
+   "jobs": 800,
+   "service": "police",
+   "radius": 6
+  }
  },
  "market": {
   "name": "Pazar",
@@ -62,7 +93,13 @@
   "effects": {
    "gold": 3.0
   },
-  "requires_tech": ""
+  "requires_tech": "",
+  "plan": {
+   "size": 2,
+   "power": -2,
+   "water": -1,
+   "jobs": 2500
+  }
  },
  "mega_factory": {
   "name": "Büyük Fabrika",
@@ -75,7 +112,15 @@
   "effects": {
    "industry": 8.0
   },
-  "requires_tech": "mass_production"
+  "requires_tech": "mass_production",
+  "plan": {
+   "size": 3,
+   "power": -12,
+   "water": -3,
+   "jobs": 9000,
+   "pollution": 0.6,
+   "radius": 7
+  }
  },
  "power_plant": {
   "name": "Nükleer Santral",
@@ -88,7 +133,13 @@
   "effects": {
    "industry": 10.0
   },
-  "requires_tech": "nuclear_physics"
+  "requires_tech": "nuclear_physics",
+  "plan": {
+   "size": 3,
+   "power": 400,
+   "water": -4,
+   "jobs": 2000
+  }
  },
  "research_lab": {
   "name": "Araştırma Lab.",
@@ -101,7 +152,13 @@
   "effects": {
    "science": 6.0
   },
-  "requires_tech": "electronics"
+  "requires_tech": "electronics",
+  "plan": {
+   "size": 2,
+   "power": -8,
+   "water": -1,
+   "jobs": 2000
+  }
  },
  "data_center": {
   "name": "Veri Merkezi",
@@ -114,7 +171,13 @@
   "effects": {
    "science": 8.0
   },
-  "requires_tech": "internet"
+  "requires_tech": "internet",
+  "plan": {
+   "size": 2,
+   "power": -20,
+   "water": -2,
+   "jobs": 1500
+  }
  },
  "solar_farm": {
   "name": "Güneş Çiftliği",
@@ -128,7 +191,13 @@
    "industry": 5.0,
    "gold": 2.0
   },
-  "requires_tech": "renewable_energy"
+  "requires_tech": "renewable_energy",
+  "plan": {
+   "size": 3,
+   "power": 120,
+   "water": 0,
+   "jobs": 300
+  }
  },
  "finance_center": {
   "name": "Finans Merkezi",
@@ -141,7 +210,13 @@
   "effects": {
    "gold": 10.0
   },
-  "requires_tech": "ai_economy"
+  "requires_tech": "ai_economy",
+  "plan": {
+   "size": 2,
+   "power": -10,
+   "water": -2,
+   "jobs": 6000
+  }
  },
  "harbor": {
   "name": "Liman",
@@ -156,7 +231,14 @@
    "gold": 2.0
   },
   "requires_tech": "",
-  "requires_coast": true
+  "requires_coast": true,
+  "plan": {
+   "size": 2,
+   "power": -2,
+   "water": 0,
+   "jobs": 2500,
+   "coast": true
+  }
  },
  "bank": {
   "name": "Banka",
@@ -169,7 +251,13 @@
   "effects": {
    "gold": 5.0
   },
-  "requires_tech": "railways"
+  "requires_tech": "railways",
+  "plan": {
+   "size": 2,
+   "power": -2,
+   "water": -1,
+   "jobs": 1500
+  }
  },
  "hospital": {
   "name": "Hastane",
@@ -183,7 +271,15 @@
    "manpower": 1.5,
    "food": 1.0
   },
-  "requires_tech": "radio"
+  "requires_tech": "radio",
+  "plan": {
+   "size": 2,
+   "power": -6,
+   "water": -3,
+   "jobs": 2000,
+   "service": "health",
+   "radius": 12
+  }
  },
  "arms_factory": {
   "name": "Silah Fabrikası",
@@ -197,6 +293,140 @@
    "industry": 5.0,
    "manpower": 1.0
   },
-  "requires_tech": "internal_combustion"
+  "requires_tech": "internal_combustion",
+  "plan": {
+   "size": 2,
+   "power": -6,
+   "water": -1,
+   "jobs": 5000,
+   "pollution": 0.4,
+   "radius": 5
+  }
+ },
+ "coal_plant": {
+  "name": "Kömür Santrali",
+  "cost": {
+   "industry": 60,
+   "gold": 50
+  },
+  "months": 3,
+  "effects": {},
+  "requires_tech": "",
+  "description": "60 MW elektrik üretir; çevresini kirletir.",
+  "plan": {
+   "size": 2,
+   "power": 60,
+   "water": -1,
+   "jobs": 800,
+   "pollution": 0.8,
+   "radius": 7,
+   "upkeep": 1.0
+  },
+  "civic": true
+ },
+ "water_tower": {
+  "name": "Su Kulesi",
+  "cost": {
+   "industry": 20,
+   "gold": 20
+  },
+  "months": 1,
+  "effects": {},
+  "requires_tech": "",
+  "description": "40 birim su sağlar.",
+  "plan": {
+   "size": 1,
+   "power": -1,
+   "water": 40,
+   "jobs": 100,
+   "upkeep": 0.3
+  },
+  "civic": true
+ },
+ "police": {
+  "name": "Karakol (Polis)",
+  "cost": {
+   "industry": 25,
+   "gold": 35
+  },
+  "months": 2,
+  "effects": {},
+  "requires_tech": "",
+  "description": "Çevresindeki suçu azaltır; arazi değeri ve mutluluk artar.",
+  "plan": {
+   "size": 1,
+   "power": -1,
+   "water": -1,
+   "jobs": 300,
+   "service": "police",
+   "radius": 8,
+   "upkeep": 0.5
+  },
+  "civic": true
+ },
+ "fire_station": {
+  "name": "İtfaiye",
+  "cost": {
+   "industry": 25,
+   "gold": 35
+  },
+  "months": 2,
+  "effects": {},
+  "requires_tech": "",
+  "description": "Yangın güvenliği; arazi değeri ve mutluluk artar.",
+  "plan": {
+   "size": 1,
+   "power": -1,
+   "water": -2,
+   "jobs": 300,
+   "service": "fire",
+   "radius": 8,
+   "upkeep": 0.5
+  },
+  "civic": true
+ },
+ "school": {
+  "name": "Okul",
+  "cost": {
+   "industry": 30,
+   "gold": 45
+  },
+  "months": 3,
+  "effects": {
+   "science": 0.4
+  },
+  "requires_tech": "",
+  "description": "Eğitim kapsaması ve +0.4 bilim; konutların gelişmesini sağlar.",
+  "plan": {
+   "size": 2,
+   "power": -2,
+   "water": -1,
+   "jobs": 500,
+   "service": "education",
+   "radius": 9,
+   "upkeep": 0.7
+  },
+  "civic": true
+ },
+ "park": {
+  "name": "Park",
+  "cost": {
+   "industry": 5,
+   "gold": 15
+  },
+  "months": 1,
+  "effects": {},
+  "requires_tech": "",
+  "description": "Yakındaki konutların değerini ve mutluluğu artırır.",
+  "plan": {
+   "size": 1,
+   "power": 0,
+   "water": -1,
+   "jobs": 20,
+   "service": "park",
+   "radius": 4,
+   "upkeep": 0.15
+  },
+  "civic": true
  }
 }

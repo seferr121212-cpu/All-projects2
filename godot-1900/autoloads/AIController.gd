@@ -60,7 +60,7 @@ func _build(f: int) -> void:
 		var best: String = ""
 		var best_score: float = 0.0
 		for bid: String in GameManager.buildings:
-			if EconomyManager.can_build(id, bid) != "":
+			if GameManager.buildings[bid].get("civic", false) or EconomyManager.can_build(id, bid) != "":
 				continue
 			var s: float = _building_score(bid, c, rates, aggr, ideo)
 			s *= _rng.randf_range(0.8, 1.2)

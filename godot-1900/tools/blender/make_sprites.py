@@ -1152,7 +1152,178 @@ def do_misc():
     render_sprite(sc, cam, "n_globe", 5.0, 128, 128, look_up=2.4, folder=ICONS)
 
 
+# --- Şehir planlama sprite'ları (assets/plan) -------------------------------------------
+PLAN = os.path.join(ROOT, "assets", "plan")
+TILE_M = 8.0          # bir ızgara karesinin kenarı (m)
+PLAN_PPM = 12.0       # piksel / metre
+
+
+def _plan_rng(seed):
+    return np.random.default_rng(seed)
+
+
+def _shop(mt, rng, w=5.0, h=3.2):
+    wall = mt["plaster"] if rng.random() < 0.5 else mt["brick_house"]
+    box(0, 0, 0, w, w * 0.9, h, wall)
+    col = [(190, 60, 50), (60, 120, 180), (220, 180, 60), (70, 150, 80)][int(rng.integers(0, 4))]
+    box(0, w * 0.45 + 0.3, h * 0.55, w * 0.9, 0.8, 0.12, material("awn_%d_%d_%d" % col, base=col))
+    box(0, 0, h, w + 0.2, w * 0.9 + 0.2, 0.3, mt["concrete_flat"])
+
+
+def _res(level, seed):
+    def fn(mt):
+        rng = _plan_rng(seed)
+        r = random.Random(seed)
+        if level == 1:
+            house(-0.6, 0.3, rng.uniform(-0.2, 0.2), mt, r, 0)
+            tree(2.6, -2.4, 0.8)
+        elif level == 2:
+            h = 3.0 * int(rng.integers(3, 5))
+            box(0, 0, 0, 6.2, 5.6, h, mt["apart"] if rng.random() < 0.5 else mt["apart_warm"])
+            box(0, 0, h, 6.5, 5.9, 0.5, mt["concrete_flat"])
+            tree(-3.0, 3.0, 0.6)
+        else:
+            h = 3.0 * int(rng.integers(9, 13))
+            box(0, 0, 0, 6.4, 6.4, h, mt["apart"] if rng.random() < 0.5 else mt["glass"])
+            box(0, 0, h, 4.0, 4.0, 1.5, mt["metal"])
+    return fn
+
+
+def _com(level, seed):
+    def fn(mt):
+        rng = _plan_rng(seed)
+        if level == 1:
+            _shop(mt, rng)
+        elif level == 2:
+            h = 3.2 * int(rng.integers(4, 6))
+            box(0, 0, 0, 6.3, 6.3, h, mt["office"])
+            box(0, 3.2, 0, 6.3, 0.6, 3.0, mt["glass_dark"])
+        else:
+            office_tower(0, 0, 0.0, mt, rng, int(rng.integers(9, 12)), glass=True)
+    return fn
+
+
+def _ind(level, seed):
+    def fn(mt):
+        rng = _plan_rng(seed)
+        if level == 1:
+            box(0, 0, 0, 6.0, 5.0, 3.5, mt["factory"])
+            gable(0, 0, 3.5, 6.0, 5.0, 1.4, mt["metal"])
+            box(-2.0, 3.2, 0, 1.5, 1.0, 1.0, material("crate", base=(140, 100, 60)))
+        elif level == 2:
+            factory(0, 0, 0.0, mt, rng, 0.52, 1)
+        else:
+            box(-0.8, 0.8, 0, 5.0, 4.6, 6.0, material("ind3", base=(200, 204, 210), windows=((70, 90, 110), 2.0, 1.4, 0.6), roof=(120, 124, 128)))
+            cyl(2.2, -2.2, 0, 1.1, 4.5, mt["metal"], 16)
+            cyl(-0.4, -2.6, 0, 0.9, 3.5, mt["metal"], 16)
+            cyl(2.6, 2.4, 0, 0.45, 14, mt["white"], 12, 0.35)
+    return fn
+
+
+def _police(mt):
+    box(0, 0, 0, 6.0, 5.0, 4.0, material("police", base=(210, 214, 222), windows=((50, 70, 110), 1.4, 1.4, 0.5), roof=(40, 70, 140)))
+    box(0, 2.6, 4.0, 2.4, 0.2, 0.7, material("pblue", base=(30, 70, 170)))
+    box(2.4, 3.4, 0, 1.6, 2.6, 1.2, material("pcar", base=(240, 240, 240)))
+
+
+def _fire(mt):
+    box(0, 0, 0, 6.4, 5.6, 4.6, mt["brick_house"])
+    for k in range(2):
+        box(-1.5 + k * 3.0, 2.85, 0, 2.2, 0.1, 3.0, mt["red"])
+    box(-2.8, -2.0, 4.6, 1.2, 1.2, 3.0, mt["brick_house"])
+
+
+def _school(mt):
+    box(-2, 0, 0, 10, 5, 6, mt["brick_house"])
+    gable(-2, 0, 6, 10, 5, 1.6, mt["tile_roof"])
+    box(4.5, -3, 0, 4, 7, 6, mt["brick_house"])
+    gable(4.5, -3, 6, 4, 7, 1.6, mt["tile_roof"], math.pi / 2)
+    box(-1, 5.5, 0, 9, 4, 0.06, mt["grass"])
+    cyl(-5.5, 5.5, 0, 0.06, 6, mt["metal"], 6)
+
+
+def _park(mt):
+    box(0, 0, 0, 7.6, 7.6, 0.08, mt["grass"])
+    box(0, 0, 0.05, 7.6, 1.0, 0.06, mt["field"])
+    cyl(0, 0, 0, 1.2, 0.5, mt["concrete_flat"], 20)
+    cyl(0, 0, 0.5, 0.9, 0.1, mt["water"], 20)
+    for x, y in ((-2.6, -2.4), (2.4, -2.6), (-2.5, 2.6), (2.7, 2.4)):
+        tree(x, y, 0.75)
+
+
+def _water_tower(mt):
+    for x, y in ((-1.2, -1.2), (1.2, -1.2), (-1.2, 1.2), (1.2, 1.2)):
+        cyl(x, y, 0, 0.18, 9, mt["metal"], 8)
+    cyl(0, 0, 9, 2.4, 3.2, material("wtank", base=(200, 210, 220), rough=0.35, metal=0.4), 24)
+    sphere(0, 0, 12.2, 2.4, material("wtank2", base=(200, 210, 220), rough=0.35, metal=0.4), 3, 0.35)
+
+
+def _coal(mt):
+    factory(-1.5, 1.5, 0.0, mt, _plan_rng(9), 0.75, 0)
+    cyl(5, -4, 0, 1.4, 22, mt["brick_house"], 16, 0.9)
+    box(-4, -5, 0, 5, 3, 1.2, mt["dark"])
+
+
+def _solar_plan(mt):
+    panel = material("solar_panel", base=(28, 52, 110))
+    frame = material("solar_frame", base=(170, 174, 180))
+    for i in range(5):
+        for j in range(3):
+            x, y = -7.6 + i * 3.8, -6.0 + j * 6.0
+            box(x, y, 0.0, 0.25, 0.25, 0.9, frame)
+            box(x, y, 0.9, 3.2, 4.4, 0.12, panel, 0.0)
+    box(8.2, 8.0, 0, 2.4, 2.0, 2.2, mt["white"])
+
+
+PLAN_SPRITES = {
+    "townhall": (lambda mt: town_hall(0, 0, 0.0, mt), 2, 1.3),
+    "police": (_police, 1, 1.4), "fire_station": (_fire, 1, 1.4), "school": (_school, 2, 1.2),
+    "park": (_park, 1, 1.2), "water_tower": (_water_tower, 1, 2.0), "coal_plant": (_coal, 2, 1.6),
+}
+
+
+def _plan_render(name, fn, size, hr):
+    sc, cam = reset_scene()
+    cam.data.sensor_fit = "HORIZONTAL"   # ortho_scale = genişlik (uzun karelerde de)
+    _mats.clear()
+    mt = unit_mats(M())
+    fn(mt)
+    wm = size * TILE_M * math.sqrt(2) * 1.3
+    rx = int(wm * PLAN_PPM)
+    ry = int(rx * hr)
+    look = 0.31 * ry / PLAN_PPM if hr < 3.0 else (ry * 0.5 - rx * 0.42) / PLAN_PPM
+    render_sprite(sc, cam, "p_" + name, wm, rx, ry, look_up=look, folder=PLAN)
+
+
+def do_plan():
+    os.makedirs(PLAN, exist_ok=True)
+    only = os.environ.get("PLAN_ONLY", "")
+    HR = {("res", 1): 1.2, ("res", 2): 1.7, ("res", 3): 3.2, ("com", 1): 1.2, ("com", 2): 2.1, ("com", 3): 3.8,
+          ("ind", 1): 1.2, ("ind", 2): 1.8, ("ind", 3): 1.8}
+    for lvl in (1, 2, 3):
+        for v in range(3):
+            for kind, f in (("res", _res), ("com", _com), ("ind", _ind)):
+                if v == 2 and kind != "res":
+                    continue
+                name = "%s%d_%d" % (kind, lvl, v)
+                if only and not any(name.startswith(o) for o in only.split(",")):
+                    continue
+                _plan_render(name, f(lvl, 100 * lvl + 10 * v + len(kind)), 1, HR[(kind, lvl)])
+    for name, (fn, size, hr) in PLAN_SPRITES.items():
+        if not only or name.startswith(only):
+            _plan_render(name, fn, size, hr)
+    big = {"mega_factory": 3, "power_plant": 3, "solar_farm": 3}
+    for name, fn in BUILDINGS.items():
+        if not only or name.startswith(only):
+            size = big.get(name, 2)
+            if name == "solar_farm":
+                fn = _solar_plan
+            _plan_render(name, fn, size, 1.8 if name in ("finance_center", "power_plant") else 1.3)
+
+
 if __name__ == "__main__":
+    if WHAT in ("plan",):
+        do_plan()
     if WHAT in ("misc", "all", "extra"):
         do_misc()
     if WHAT in ("cities", "all"):

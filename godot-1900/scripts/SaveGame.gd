@@ -18,6 +18,7 @@ const STATE: Dictionary = {
 	"NavalManager": ["fleets", "blockaded", "supremacy", "raid_loss"],
 	"FinanceManager": ["policy", "policy_month", "debt", "prices"],
 	"AIController": ["_peace_offer", "_alliance_offer"],
+	"CityPlanner": ["plans"],
 }
 
 

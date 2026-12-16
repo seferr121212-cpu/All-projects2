@@ -95,6 +95,7 @@ func expenses(f: int) -> Dictionary:
 		"navy": NavalManager.upkeep(f),
 		"border": BorderManager.upkeep(f),
 		"interest": interest(f),
+		"city": CityPlanner.upkeep(f),
 	}
 
 

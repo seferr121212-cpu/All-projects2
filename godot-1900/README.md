@@ -57,6 +57,16 @@ Harita 8000×4800 birim ve ~100 ile bölünmüştür (`data/map.json`, `assets/m
 - **Araştırma kuyruğu:** en fazla 5 teknoloji; eksik gereksinimler otomatik eklenir, bilim yettikçe sırayla araştırılır (gelecek çağlar da kuyruğa alınabilir).
 - Yeni teknolojiler: Dretnot, Zorunlu Askerlik, Denizaltı Harbi, Deniz Havacılığı, Merkez Bankacılığı, Lojistik, Güdümlü Füzeler, Konteynerleşme, Sonar, Uydular.
 
+## Şehir planlama (`autoloads/CityPlanner.gd`, `scenes/city/CityView.gd`)
+Kendi şehirlerinin her biri 48×48 karelik bir plan ızgarasıdır. Şehir panelindeki **Şehri Planla** düğmesi ya da şehre çift tıklama planlama ekranını açar (Esc / **← Dünya haritası** ile çıkılır; dünya zamanı akmaya devam eder).
+- **Yollar**: sürükleyerek çizilir (kare başı 2 altın, küçük bakım). Her bina yola bitişik olmalı; 1900'de toprak, sonraki çağlarda asfalt yol.
+- **Bölgeler**: Konut / Ticaret / Sanayi alanları sürükleyerek işaretlenir (yola en fazla 3 kare). Talep çubukları (RCI) olumluysa binalar kendiliğinden yükselir, arazi değeri + elektrik + su yeterliyse seviye atlar (ev → apartman → kule; 3. seviye Soğuk Savaş çağından sonra).
+- **Hizmetler**: karakol, itfaiye, okul, hastane, park, üniversite — her birinin kapsama yarıçapı var; kapsanan konutlar daha mutlu ve değerli.
+- **Altyapı**: kömür santrali (kirletir), su kulesi, nükleer santral, güneş çiftliği, liman (kıyıda). Elektrik veya su açığı mutluluğu ve istikrarı düşürür, binaları geriletir.
+- **Üretim**: çiftlik, fabrika, banka, araştırma binaları da plana yerleştirilir ve ekonomideki normal etkilerini verir.
+- Konut kapasitesi nüfus tavanıdır; ticaret altın, sanayi bölgesi sanayi üretir. Hizmet bakımı bütçede "Şehir hizmetleri" kalemidir.
+- Bilgi katmanları: arazi değeri, kirlilik ve her hizmetin kapsaması. Ele geçirilen şehirler otomatik bir planla gelir.
+
 ## Ses ve içerik
 - `autoloads/AudioManager.gd`: ses dosyası kullanmadan kodla üretilen efektler ve çağa göre değişen döngüsel müzik. **M** tuşu sesi kapatır/açar.
 - Yeni birimler: Topçu, Mekanize Piyade, Füze Bataryası. Yeni binalar: Liman, Banka, Hastane, Silah Fabrikası. Yeni teknoloji: Topçu Birlikleri.

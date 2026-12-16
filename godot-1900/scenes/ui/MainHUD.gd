@@ -149,6 +149,7 @@ func _build_dock() -> void:
 	dock.offset_bottom = -8.0
 	dock.offset_top = -8.0
 	add_child(dock)
+	_dock = dock
 	var h: HBoxContainer = HBoxContainer.new()
 	h.add_theme_constant_override("separation", 6)
 	dock.add_child(h)
@@ -187,6 +188,7 @@ func bind_map(map: Node) -> void:
 	map.city_selected.connect(show_city)
 	map.selection_cleared.connect(hide_city)
 	map.province_selected.connect(show_province)
+	map.city_plan_requested.connect(open_city_view)
 	_map = map
 	_add_save_buttons()
 	if GameManager.show_tutorial:
@@ -207,6 +209,49 @@ func bind_map(map: Node) -> void:
 
 
 var _map: Node
+var _city_view: CityView
+var _dock: Control
+
+
+## Şehir planlama ekranını aç (yalnız oyuncunun planlı şehirleri).
+func open_city_view(cid: int) -> void:
+	if not CityPlanner.has_plan(cid):
+		return
+	if _city_view == null:
+		_city_view = CityView.new()
+		_city_view.closed.connect(_on_city_view_closed)
+		get_parent().add_child(_city_view)
+	layer = 10
+	_city_view.open(cid)
+	_toasts.offset_left = 350.0
+	_toasts.offset_right = 750.0
+	_toasts.offset_bottom = -190.0
+	_toasts.offset_top = -470.0
+	_dock.visible = false
+	_city_panel.visible = false
+	for k: String in _panels:
+		_panels[k].visible = false
+	if _map:
+		_map._camera.set_process(false)
+		_map._camera.set_process_unhandled_input(false)
+
+
+func _on_city_view_closed() -> void:
+	_dock.visible = true
+	_toasts.offset_left = 12.0
+	_toasts.offset_right = 400.0
+	_toasts.offset_bottom = -96.0
+	_toasts.offset_top = -380.0
+	if _map:
+		_map._camera.set_process(true)
+		_map._camera.set_process_unhandled_input(true)
+	if _shown_city:
+		_rebuild_city_panel()
+		_open_side_panel()
+
+
+func is_city_view_open() -> bool:
+	return _city_view != null and _city_view.visible
 
 
 func _add_save_buttons() -> void:
@@ -379,6 +424,8 @@ func _rebuild_city_panel() -> void:
 	bf.add_theme_constant_override("h_separation", 4)
 	bc.add_child(bf)
 	for bid: String in c["buildings"]:
+		if GameManager.buildings[bid].get("civic", false):
+			continue
 		UIKit.badge_icon(bf, "b_" + bid, c["buildings"][bid], "%d× %s\n%s" % [c["buildings"][bid], GameManager.buildings[bid]["name"], GameManager.buildings[bid]["description"]])
 	if c["buildings"].is_empty():
 		UIKit.hint(bc, "Henüz bina yok — aşağıdan inşa et.")
@@ -391,6 +438,18 @@ func _rebuild_city_panel() -> void:
 	for q: Dictionary in c.get("ship_queue", []):
 		UIKit.bar_row(bc, GameManager.ships[q["ship"]]["name"], 1.0 - float(q["remaining"]) / maxf(1.0, q.get("total", 1)), Color("38bdf8"), "tersane %d ay" % q["remaining"])
 
+	if CityPlanner.has_plan(id):
+		var pc: VBoxContainer = UIKit.card(_content, "Şehir planı", Color("4ade80"))
+		var st: Dictionary = CityPlanner.stats(id)
+		if not st.is_empty():
+			var sg: GridContainer = UIKit.grid(pc, 3, 4)
+			UIKit.stat(sg, "", "KONUT", "%sK" % UIKit.fmt(st["housing"] / 1000.0), UIKit.BAD if c["pop"] > st["housing"] * 0.98 else Color.WHITE)
+			UIKit.stat(sg, "", "ELEKTRİK", "%d%%" % roundi(st["power_ok"] * 100.0), UIKit.GOOD if st["power_ok"] >= 1.0 else UIKit.BAD)
+			UIKit.stat(sg, "", "MUTLULUK", "%d%%" % roundi(st["happiness"] * 100.0), UIKit.GOOD if st["happiness"] >= 0.45 else UIKit.WARN)
+		var pb: Button = UIKit.button(pc, "🏙  Şehri Planla", func() -> String:
+			open_city_view(id)
+			return "", "Yollar, bölgeler, hizmet ve altyapı binaları (şehre çift tıkla)")
+		pb.custom_minimum_size = Vector2(0, 36)
 	# Sekmeler
 	var tabs: Array = ["İnşa", "Ordu"]
 	if NavalManager.is_coastal(id):
@@ -422,6 +481,8 @@ func _build_tab(id: int, owner_id: int) -> void:
 		if not TechManager.is_building_unlocked(owner_id, bid):
 			continue
 		var def: Dictionary = GameManager.buildings[bid]
+		if def.get("civic", false):
+			continue
 		if def.get("requires_coast", false) and not NavalManager.is_coastal(id):
 			continue
 		var cost: Dictionary = def["cost"]
