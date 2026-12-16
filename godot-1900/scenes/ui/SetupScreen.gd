@@ -77,6 +77,10 @@ func _decorate() -> void:
 	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(rect)
 	move_child(rect, 0)
+	if ResourceLoader.exists("res://assets/map/world_core.jpg"):
+		_add_map_backdrop()
+		_style_title()
+		return
 	# Arka planda soluk izometrik elmas deseni
 	var pattern: Control = Control.new()
 	pattern.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -89,6 +93,48 @@ func _decorate() -> void:
 				pattern.draw_polyline(PackedVector2Array([c + Vector2(0, -22), c + Vector2(45, 0), c + Vector2(0, 22), c + Vector2(-45, 0), c + Vector2(0, -22)]), Color(1, 1, 1, 0.035), 1.0))
 	add_child(pattern)
 	move_child(pattern, 1)
+	_style_title()
+
+
+## Açılış ekranı: Blender'da render edilen dünya haritası, yavaşça kayan ve kararan bir fon olarak.
+func _add_map_backdrop() -> void:
+	var holder: Control = Control.new()
+	holder.set_anchors_preset(Control.PRESET_FULL_RECT)
+	holder.clip_contents = true
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(holder)
+	move_child(holder, 1)
+	var map: TextureRect = TextureRect.new()
+	map.texture = load("res://assets/map/world_core.jpg")
+	map.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	map.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	map.set_anchors_preset(Control.PRESET_FULL_RECT)
+	map.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(map)
+	map.ready.connect(func() -> void:
+		map.pivot_offset = map.size * 0.5
+		map.scale = Vector2(1.35, 1.35)
+		var tw: Tween = map.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+		tw.tween_property(map, "position", Vector2(-120, -50), 40.0)
+		tw.tween_property(map, "position", Vector2(120, 50), 40.0))
+	var shade: Gradient = Gradient.new()
+	shade.set_color(0, Color(0.03, 0.05, 0.08, 0.35))
+	shade.set_color(1, Color(0.03, 0.05, 0.08, 0.85))
+	var st: GradientTexture2D = GradientTexture2D.new()
+	st.gradient = shade
+	st.fill = GradientTexture2D.FILL_RADIAL
+	st.fill_from = Vector2(0.5, 0.5)
+	st.fill_to = Vector2(1.1, 0.5)
+	var veil: TextureRect = TextureRect.new()
+	veil.texture = st
+	veil.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(veil)
+	move_child(veil, 2)
+
+
+func _style_title() -> void:
 	var title: Label = %Panel.get_node("Margin/VBox/Title")
 	title.add_theme_font_size_override("font_size", 40)
 	title.add_theme_color_override("font_color", UITheme.GOLD)

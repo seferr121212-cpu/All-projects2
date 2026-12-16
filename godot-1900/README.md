@@ -14,7 +14,7 @@ Fazlar 1–5 oynanabilir prototip (görsel cila henüz yapılmadı).
 ## Görseller (gerçekçi arazi ve sprite'lar)
 
 - **Arazi:** `scenes/main/Terrain.gd` + `Terrain.gdshader` — gürültüden üretilen yükseklik/nem haritası, fotoğraf dokulu biyomlar, animasyonlu su, ağaç/kaya dağılımı.
-- **Şehir/birim sprite'ları:** `assets/sprites/` altındaki izometrik PNG'ler `tools/Bake.tscn` ile (3D → 2:1 izometrik) önceden üretilir:
+- **Eski Godot pişiricisi:** `tools/Bake.tscn` yalnızca yedek arazinin ağaç/kaya sprite'ları içindir (şehir ve birimler artık Blender'dan gelir; bunu çalıştırmak Blender sprite'larının üzerine yazar):
   `xvfb-run -a godot --path . --rendering-driver opengl3 res://tools/Bake.tscn`
 - **Lisans:** `assets/textures` dokuları [Poly Haven](https://polyhaven.com) kaynaklıdır, CC0. Büyük 3D modeller (`assets/models/`) depoya dahil değildir.
 
@@ -22,3 +22,17 @@ Fazlar 1–5 oynanabilir prototip (görsel cila henüz yapılmadı).
 - `autoloads/AudioManager.gd`: ses dosyası kullanmadan kodla üretilen efektler ve çağa göre değişen döngüsel müzik. **M** tuşu sesi kapatır/açar.
 - Yeni birimler: Topçu, Mekanize Piyade, Füze Bataryası. Yeni binalar: Liman, Banka, Hastane, Silah Fabrikası. Yeni teknoloji: Topçu Birlikleri.
 - Denge: barış süresi 12 yıl, büyük devletlerin saldırganlığı üstel olarak azalır, 4+ şehirli devlete karşı koalisyon eşiği düşer.
+
+## Blender ile üretilen görseller
+
+Harita, şehirler, birimler ve ikonlar Blender (Cycles) ile render edilir; oyun yalnızca PNG/JPG'leri kullanır.
+Blender'ın Python modülü (`pip install bpy`, Python 3.13) yeterlidir:
+
+```bash
+python tools/blender/make_map.py <proje_kökü> 1.0 20        # assets/map/*.jpg + data/map.json  (~7 dk, 4 çekirdek)
+python tools/blender/make_sprites.py <proje_kökü> all 48    # assets/sprites, assets/icons + data/sprites.json
+```
+
+- **Harita:** sabit, el yapımı görünümlü kıta: dağlar, nehirler, göller, ~10 bin ağaçlık ormanlar, şehir çevresinde tarlalar ve şehirleri bağlayan toprak yollar. Şehir konumları `data/map.json`'dan gelir, her oyunda devletlere karışık dağıtılır. Dosya yoksa eski gürültü tabanlı shader arazi kullanılır.
+- **Şehirler:** 4 çağ × 3 büyüklük; tuğla evler, kilise, belediye, fabrikalar → beton apartmanlar, soğutma kuleleri → cam gökdelenler, güneş panelleri, rüzgâr türbinleri. Gölgeler haritaya düşer (shadow catcher).
+- **Birimler ve ikonlar:** 8 birim, 15 bina ve 5 kaynak ikonu; şehir panelindeki inşaat/eğitim düğmelerinde ve üst çubukta kullanılır.

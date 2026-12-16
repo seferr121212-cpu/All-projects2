@@ -91,8 +91,18 @@ func _style_hud() -> void:
 	side.border_width_left = 2
 	_city_panel.add_theme_stylebox_override("panel", side)
 	for res: String in _res_labels:
-		(_res_labels[res] as Label).add_theme_color_override("font_color", RES_COLORS[res])
-		(_res_labels[res] as Label).add_theme_font_size_override("font_size", 17)
+		var lbl: Label = _res_labels[res]
+		lbl.add_theme_color_override("font_color", RES_COLORS[res])
+		lbl.add_theme_font_size_override("font_size", 17)
+		var tex: Texture2D = Art.icon("r_" + res)
+		if tex:
+			var icon_rect: TextureRect = TextureRect.new()
+			icon_rect.texture = tex
+			icon_rect.custom_minimum_size = Vector2(26, 26)
+			icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			lbl.get_parent().add_child(icon_rect)
+			lbl.get_parent().move_child(icon_rect, lbl.get_index())
 	_date_label.add_theme_color_override("font_color", UITheme.GOLD)
 	_date_label.add_theme_font_size_override("font_size", 20)
 	_era_label.add_theme_color_override("font_color", UITheme.TEXT_DIM)
@@ -152,9 +162,15 @@ func _label(text: String, size: int = 0, color: Color = Color.WHITE) -> Label:
 	return l
 
 
-func _action_button(label: String, tooltip: String, check: Callable, action: Callable) -> void:
+func _action_button(label: String, tooltip: String, check: Callable, action: Callable, icon_name: String = "") -> void:
 	var b: Button = Button.new()
 	b.text = label
+	var tex: Texture2D = Art.icon(icon_name) if icon_name != "" else null
+	if tex:
+		b.icon = tex
+		b.expand_icon = true
+		b.custom_minimum_size.y = 46
+		b.add_theme_constant_override("icon_max_width", 44)
 	b.tooltip_text = tooltip
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.pressed.connect(func() -> void:
@@ -225,7 +241,7 @@ func _build_own_section(id: int, c: Dictionary, owner_id: int) -> void:
 			"%s  (%d🏭 %d💰, %d ay)" % [def["name"], cost["industry"], cost["gold"], EconomyManager.build_months(owner_id, bid)],
 			def["description"],
 			func() -> String: return EconomyManager.can_build(id, bid),
-			func() -> String: return EconomyManager.start_build(id, bid))
+			func() -> String: return EconomyManager.start_build(id, bid), "b_" + bid)
 	_label("Asker Eğitimi", 18, Color("fbbf24"))
 	for uid: String in GameManager.units:
 		if not TechManager.is_unit_unlocked(owner_id, uid):
@@ -236,7 +252,7 @@ func _build_own_section(id: int, c: Dictionary, owner_id: int) -> void:
 			"%s  (%d👤 %d🏭 %d💰)" % [udef["name"], udef["cost"]["manpower"], roundi(uc["industry"]), roundi(uc["gold"])],
 			"Saldırı %d • Savunma %d • Hız %.1f" % [udef["attack"], udef["defense"], udef["speed"]],
 			func() -> String: return MilitaryManager.can_train(id, uid),
-			func() -> String: return MilitaryManager.queue_train(id, uid))
+			func() -> String: return MilitaryManager.queue_train(id, uid), "unit_" + uid)
 	_label("Sağ tık: garnizonu hedef şehre gönder (Shift = yarısı).\nHedef düşmansa ordu saldırır.", 0, Color("94a3b8"))
 
 
@@ -298,7 +314,8 @@ func _refresh_resources() -> void:
 	var rates: Dictionary = EconomyManager.get_player_rates()
 	for res: String in EconomyManager.RESOURCES:
 		var l: Label = _res_labels[res]
-		l.text = "%s %s (%+.1f)" % [EconomyManager.RESOURCE_ICONS[res], _fmt(int(totals[res])), rates[res]]
+		var prefix: String = "" if Art.icon("r_" + res) else EconomyManager.RESOURCE_ICONS[res] + " "
+		l.text = "%s%s (%+.1f)" % [prefix, _fmt(int(totals[res])), rates[res]]
 		l.tooltip_text = "%s: stok ve aylık net değişim" % EconomyManager.RESOURCE_NAMES[res]
 	_update_city_dynamic()
 

@@ -36,10 +36,14 @@ var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 func _ready() -> void:
 	_rng.randomize()
-	_city_positions = _generate_positions()
-	_terrain.build(_city_positions, _rng)
+	var baked: bool = _load_baked_map()
+	if not baked:
+		# Blender haritası yoksa: gürültüyle üretilen shader arazi + rastgele şehirler.
+		_city_positions = _generate_positions()
+		_terrain.build(_city_positions, _rng)
 	_spawn_cities()
-	_terrain.scatter(_cities_root, _rng)
+	if not baked:
+		_terrain.scatter(_cities_root, _rng)
 	_hud.bind_map(self)
 	_camera.focus_on(cities[0].global_position)
 	_tint.color = ERA_TINTS[TechManager.get_era_index()]
@@ -120,6 +124,27 @@ func _clear_selection() -> void:
 
 
 var _city_positions: Array[Vector2] = []
+
+
+## Blender ile render edilen sabit dünya haritası (tools/blender/make_map.py).
+func _load_baked_map() -> bool:
+	if not FileAccess.file_exists("res://data/map.json") or not ResourceLoader.exists("res://assets/map/world_core.jpg"):
+		return false
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/map.json"))
+	for p: Array in data["cities"]:
+		_city_positions.append(Vector2(float(p[0]), float(p[1])))
+	_city_positions.shuffle()   # her oyunda devletler farklı yerlerde başlar
+	for layer: Array in [["world_bg", data["bg"], -2], ["world_core", data["core"], -1]]:
+		var rect: Array = layer[1]
+		var spr: Sprite2D = Sprite2D.new()
+		spr.texture = load("res://assets/map/%s.jpg" % layer[0])
+		spr.centered = false
+		spr.position = Vector2(float(rect[0]), float(rect[1]))
+		spr.scale = Vector2(float(rect[2]), float(rect[3])) / spr.texture.get_size()
+		spr.z_index = layer[2]
+		spr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		_terrain.add_child(spr)
+	return true
 
 
 # --- Şehirler ----------------------------------------------------------------

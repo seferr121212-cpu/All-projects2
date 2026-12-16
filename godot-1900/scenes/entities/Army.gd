@@ -27,8 +27,9 @@ func _process(delta: float) -> void:
 	_bob += delta * 6.0
 	if _sprite and _sprite.texture:
 		var air: bool = _kind == "aircraft" or _kind == "drone"
-		var foot: float = FOOT.get(_kind, 41.0) * UNIT_SCALE
-		_sprite.position = Vector2(0, -foot - (22.0 if air else 0.0) + sin(_bob) * (3.0 if air else 1.0))
+		var off: Vector2 = Art.ground_offset("unit_" + _kind, Vector2(0, -FOOT.get(_kind, 41.0)))
+		_sprite.offset = off
+		_sprite.position = Vector2(0, -(22.0 if air and Art.meta("unit_" + _kind).is_empty() else 0.0) + sin(_bob) * (3.0 if air else 1.0))
 	queue_redraw()
 
 

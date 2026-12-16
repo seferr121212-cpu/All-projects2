@@ -1,0 +1,804 @@
+"""Şehir, birim ve bina ikonlarını Blender (Cycles) ile izometrik PNG olarak üretir.
+
+Kullanım: python make_sprites.py <proje_kökü> [hangi: cities|units|icons|all] [örnek] [çözünürlük çarpanı]
+Çıktı:    assets/sprites/*.png ve data/sprites.json (her sprite için zemin noktasının piksel konumu)
+"""
+import json
+import math
+import os
+import sys
+
+import bpy
+import mathutils
+import numpy as np
+
+ROOT = sys.argv[1]
+WHAT = sys.argv[2] if len(sys.argv) > 2 else "all"
+SAMPLES = int(sys.argv[3]) if len(sys.argv) > 3 else 48
+RESF = float(sys.argv[4]) if len(sys.argv) > 4 else 1.0
+TEX = os.path.join(ROOT, "assets", "textures")
+OUT = os.path.join(ROOT, "assets", "sprites")
+ICONS = os.path.join(ROOT, "assets", "icons")
+META_PATH = os.path.join(ROOT, "data", "sprites.json")
+os.makedirs(OUT, exist_ok=True)
+os.makedirs(ICONS, exist_ok=True)
+META = json.load(open(META_PATH)) if os.path.exists(META_PATH) else {}
+
+R = mathutils.Vector((1, 1, 0)).normalized()
+U = mathutils.Vector((-0.3535534, 0.3535534, 0.8660254))
+Z = R.cross(U)
+
+
+def lin(c):
+    return tuple((v / 255.0) ** 2.2 for v in c) + (1.0,)
+
+
+# --- Sahne kurulumu -------------------------------------------------------------------
+def reset_scene(sun_tilt=42):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    sc = bpy.context.scene
+    sc.render.engine = "CYCLES"
+    sc.cycles.device = "CPU"
+    sc.cycles.samples = SAMPLES
+    sc.cycles.use_denoising = True
+    sc.cycles.max_bounces = 4
+    sc.render.film_transparent = True
+    sc.render.image_settings.file_format = "PNG"
+    sc.render.image_settings.color_mode = "RGBA"
+    sc.view_settings.view_transform = "AgX"
+    try:
+        sc.view_settings.look = "AgX - Punchy"
+    except Exception:
+        pass
+    # Harita ile aynı güneş yönü
+    sun = bpy.data.lights.new("Sun", "SUN")
+    sun.energy = 4.2
+    sun.angle = math.radians(3.0)
+    sun.color = (1.0, 0.96, 0.88)
+    so = bpy.data.objects.new("Sun", sun)
+    so.rotation_euler = (math.radians(sun_tilt), 0, math.radians(-150))
+    sc.collection.objects.link(so)
+    w = bpy.data.worlds.new("W")
+    sc.world = w
+    w.node_tree.nodes["Background"].inputs["Color"].default_value = (0.55, 0.68, 0.90, 1)
+    w.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.6
+    # Gölge yakalayıcı zemin
+    bpy.ops.mesh.primitive_plane_add(size=400, location=(0, 0, 0))
+    g = bpy.context.active_object
+    g.name = "Ground"
+    g.is_shadow_catcher = True
+    cam_d = bpy.data.cameras.new("Cam")
+    cam_d.type = "ORTHO"
+    cam_d.clip_start = 0.1
+    cam_d.clip_end = 2000
+    cam = bpy.data.objects.new("Cam", cam_d)
+    sc.collection.objects.link(cam)
+    sc.camera = cam
+    return sc, cam
+
+
+def render_sprite(sc, cam, name, width_m, res_x, res_y, look_up=0.0, folder=None):
+    """width_m: görüntü genişliğinin karşılığı (BU). look_up: odak noktasının zeminden yüksekliği (ekran yukarı yönünde)."""
+    target = U * look_up
+    cam.matrix_world = mathutils.Matrix([[R.x, U.x, Z.x, 0], [R.y, U.y, Z.y, 0], [R.z, U.z, Z.z, 0], [0, 0, 0, 1]])
+    cam.location = target + Z * 600
+    cam.data.ortho_scale = width_m
+    sc.render.resolution_x = int(res_x * RESF)
+    sc.render.resolution_y = int(res_y * RESF)
+    sc.render.resolution_percentage = 100
+    sc.render.filepath = os.path.join(folder or OUT, name + ".png")
+    bpy.ops.render.render(write_still=True)
+    fade_edges(sc.render.filepath)
+    ppb = res_x / width_m
+    # Zemin noktası (0,0,0) ekranda odak noktasının look_up * ppb kadar altında.
+    META[name] = {"origin": [res_x / 2.0, res_y / 2.0 + look_up * ppb], "size": [res_x, res_y], "px_per_m": ppb}
+    print("sprite", name)
+
+
+def fade_edges(path, border=0.07):
+    """Gölgeler kadraj kenarında sert bitmesin: sol/sağ/alt kenara doğru alfa yumuşakça sıfırlanır."""
+    img = bpy.data.images.load(path, check_existing=False)
+    w, h = img.size
+    px = np.empty(w * h * 4, np.float32)
+    img.pixels.foreach_get(px)
+    px = px.reshape(h, w, 4)               # Blender: satır 0 = alt
+    bx = max(1, int(w * border))
+    by = max(1, int(h * border))
+    fx = np.clip(np.minimum(np.arange(w), w - 1 - np.arange(w)) / bx, 0, 1)
+    fy = np.clip(np.arange(h) / by, 0, 1)
+    k = (fx[None, :] * fy[:, None])
+    k = k * k * (3 - 2 * k)
+    px[..., 3] *= k
+    img.pixels.foreach_set(px.ravel())
+    img.filepath_raw = path
+    img.file_format = "PNG"
+    img.save()
+    bpy.data.images.remove(img)
+
+
+# --- Malzemeler -------------------------------------------------------------------
+_mats = {}
+
+
+def tex_node(nt, name, scale=1.0):
+    co = nt.nodes.new("ShaderNodeTexCoord")
+    mp = nt.nodes.new("ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = (scale, scale, scale)
+    nt.links.new(co.outputs["Object"], mp.inputs["Vector"])
+    t = nt.nodes.new("ShaderNodeTexImage")
+    t.image = bpy.data.images.load(os.path.join(TEX, name + ".jpg"), check_existing=True)
+    t.projection = "BOX"
+    t.projection_blend = 0.2
+    nt.links.new(mp.outputs["Vector"], t.inputs["Vector"])
+    return t.outputs["Color"]
+
+
+def mixc(nt, fac, a, b):
+    m = nt.nodes.new("ShaderNodeMix")
+    m.data_type = "RGBA"
+    if isinstance(fac, float):
+        m.inputs[0].default_value = fac
+    else:
+        nt.links.new(fac, m.inputs[0])
+    for i, v in ((6, a), (7, b)):
+        if isinstance(v, tuple):
+            m.inputs[i].default_value = v
+        else:
+            nt.links.new(v, m.inputs[i])
+    return m.outputs[2]
+
+
+def tint(nt, col, rgbv):
+    m = nt.nodes.new("ShaderNodeMix")
+    m.data_type = "RGBA"
+    m.blend_type = "MULTIPLY"
+    m.inputs[0].default_value = 1.0
+    nt.links.new(col, m.inputs[6])
+    m.inputs[7].default_value = rgbv
+    return m.outputs[2]
+
+
+def detail_col(nt, base, texname, scale, amount=0.6):
+    t = tex_node(nt, texname, scale)
+    bw = nt.nodes.new("ShaderNodeRGBToBW")
+    nt.links.new(t, bw.inputs[0])
+    k = nt.nodes.new("ShaderNodeMath")
+    k.operation = "MULTIPLY"
+    nt.links.new(bw.outputs[0], k.inputs[0])
+    k.inputs[1].default_value = 1.0 / 0.21
+    pw = nt.nodes.new("ShaderNodeMath")
+    pw.operation = "POWER"
+    nt.links.new(k.outputs[0], pw.inputs[0])
+    pw.inputs[1].default_value = amount
+    comb = nt.nodes.new("ShaderNodeCombineColor")
+    for i in range(3):
+        nt.links.new(pw.outputs[0], comb.inputs[i])
+    m = nt.nodes.new("ShaderNodeMix")
+    m.data_type = "RGBA"
+    m.blend_type = "MULTIPLY"
+    m.inputs[0].default_value = 1.0
+    m.inputs[6].default_value = lin(base)
+    nt.links.new(comb.outputs[0], m.inputs[7])
+    return m.outputs[2]
+
+
+def material(key, base=None, tex=None, tex_scale=1.0, rough=0.8, metal=0.0, windows=None, roof=None, emit=0.0, tint_col=None, detail=None):
+    """windows: (glass_rgb, sütun aralığı m, kat yüksekliği m, pencere oranı) -> cephede pencere ızgarası.
+    roof: üst yüzler için ayrı renk/doku (rgb ya da doku adı)."""
+    if key in _mats:
+        return _mats[key]
+    m = bpy.data.materials.new(key)
+    nt = m.node_tree
+    p = nt.nodes["Principled BSDF"]
+    p.inputs["Roughness"].default_value = rough
+    p.inputs["Metallic"].default_value = metal
+    col = tex_node(nt, tex, tex_scale) if tex else None
+    if detail:
+        col = detail_col(nt, base, detail, tex_scale)
+    if col is not None and tint_col:
+        col = tint(nt, col, lin(tint_col))
+    if col is None:
+        col = nt.nodes.new("ShaderNodeRGB").outputs[0]
+        col.default_value = lin(base)
+    out_col = col
+    rough_out = None
+    if windows:
+        glass, sx, sz, frac = windows
+        co = nt.nodes.new("ShaderNodeTexCoord")
+        sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+        nt.links.new(co.outputs["Object"], sep.inputs[0])
+        # yatay koordinat: x + y (her iki cephe için), dikey: z
+        add = nt.nodes.new("ShaderNodeMath")
+        add.operation = "ADD"
+        nt.links.new(sep.outputs[0], add.inputs[0])
+        nt.links.new(sep.outputs[1], add.inputs[1])
+        comb = nt.nodes.new("ShaderNodeCombineXYZ")
+        nt.links.new(add.outputs[0], comb.inputs[0])
+        nt.links.new(sep.outputs[2], comb.inputs[1])
+        br = nt.nodes.new("ShaderNodeTexBrick")
+        br.offset = 0.0
+        br.inputs["Scale"].default_value = 1.0
+        br.inputs["Brick Width"].default_value = sx
+        br.inputs["Row Height"].default_value = sz
+        br.inputs["Mortar Size"].default_value = min(sx, sz) * (1 - frac) * 0.5
+        br.inputs["Mortar Smooth"].default_value = 0.0
+        nt.links.new(comb.outputs[0], br.inputs["Vector"])
+        geo = nt.nodes.new("ShaderNodeNewGeometry")
+        sepn = nt.nodes.new("ShaderNodeSeparateXYZ")
+        nt.links.new(geo.outputs["Normal"], sepn.inputs[0])
+        side = nt.nodes.new("ShaderNodeMath")
+        side.operation = "LESS_THAN"
+        nt.links.new(sepn.outputs[2], side.inputs[0])
+        side.inputs[1].default_value = 0.5
+        # pencere = tuğla (Fac=0) ve yan yüz
+        inv = nt.nodes.new("ShaderNodeMath")
+        inv.operation = "SUBTRACT"
+        inv.inputs[0].default_value = 1.0
+        nt.links.new(br.outputs["Fac"], inv.inputs[1])
+        win = nt.nodes.new("ShaderNodeMath")
+        win.operation = "MULTIPLY"
+        nt.links.new(inv.outputs[0], win.inputs[0])
+        nt.links.new(side.outputs[0], win.inputs[1])
+        out_col = mixc(nt, win.outputs[0], col, lin(glass))
+        rr = nt.nodes.new("ShaderNodeMapRange")
+        nt.links.new(win.outputs[0], rr.inputs["Value"])
+        rr.inputs["To Min"].default_value = rough
+        rr.inputs["To Max"].default_value = 0.08
+        rough_out = rr.outputs[0]
+        if emit > 0:
+            em = nt.nodes.new("ShaderNodeMath")
+            em.operation = "MULTIPLY"
+            nt.links.new(win.outputs[0], em.inputs[0])
+            em.inputs[1].default_value = emit
+            nt.links.new(em.outputs[0], p.inputs["Emission Strength"])
+            p.inputs["Emission Color"].default_value = lin((255, 226, 160))
+    if roof is not None:
+        geo = nt.nodes.new("ShaderNodeNewGeometry")
+        sepn = nt.nodes.new("ShaderNodeSeparateXYZ")
+        nt.links.new(geo.outputs["Normal"], sepn.inputs[0])
+        top = nt.nodes.new("ShaderNodeMath")
+        top.operation = "GREATER_THAN"
+        nt.links.new(sepn.outputs[2], top.inputs[0])
+        top.inputs[1].default_value = 0.9
+        rc = tex_node(nt, roof, 0.5) if isinstance(roof, str) else lin(roof)
+        out_col = mixc(nt, top.outputs[0], out_col, rc)
+    nt.links.new(out_col, p.inputs["Base Color"])
+    if rough_out is not None:
+        nt.links.new(rough_out, p.inputs["Roughness"])
+    _mats[key] = m
+    return m
+
+
+# --- Geometri yardımcıları -------------------------------------------------------------
+def obj_from(verts, faces, mat, name="o"):
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(verts, [], faces)
+    me.update()
+    o = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(o)
+    o.data.materials.append(mat)
+    return o
+
+
+def box(x, y, z, w, d, h, mat, rot=0.0):
+    hw, hd = w / 2, d / 2
+    c, s = math.cos(rot), math.sin(rot)
+    pts = []
+    for zz in (z, z + h):
+        for dx, dy in ((-hw, -hd), (hw, -hd), (hw, hd), (-hw, hd)):
+            pts.append((x + dx * c - dy * s, y + dx * s + dy * c, zz))
+    faces = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+    return obj_from(pts, faces, mat, "box")
+
+
+def gable(x, y, z, w, d, h, mat, rot=0.0, over=0.25):
+    """Beşik çatı: w boyunca mahya."""
+    hw, hd = w / 2 + over, d / 2 + over
+    c, s = math.cos(rot), math.sin(rot)
+
+    def P(dx, dy, dz):
+        return (x + dx * c - dy * s, y + dx * s + dy * c, z + dz)
+    v = [P(-hw, -hd, 0), P(hw, -hd, 0), P(hw, hd, 0), P(-hw, hd, 0), P(-hw, 0, h), P(hw, 0, h)]
+    f = [(0, 1, 5, 4), (2, 3, 4, 5), (0, 4, 3), (1, 2, 5), (0, 3, 2, 1)]
+    return obj_from(v, f, mat, "roof")
+
+
+def cyl(x, y, z, r, h, mat, seg=16, r2=None):
+    bpy.ops.mesh.primitive_cone_add(vertices=seg, radius1=r, radius2=r if r2 is None else r2, depth=h, location=(x, y, z + h / 2))
+    o = bpy.context.active_object
+    o.data.materials.append(mat)
+    bpy.ops.object.shade_smooth()
+    return o
+
+
+def sphere(x, y, z, r, mat, sub=2, sz=1.0):
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=sub, radius=r, location=(x, y, z))
+    o = bpy.context.active_object
+    o.scale.z = sz
+    o.data.materials.append(mat)
+    bpy.ops.object.shade_smooth()
+    return o
+
+
+# --- Bina kütüphanesi ------------------------------------------------------------------
+def M():
+    return {
+        "brick_house": material("brick_house", tex="red_brick_03", tex_scale=0.5, tint_col=(255, 200, 180), windows=((40, 50, 60), 1.6, 1.4, 0.35)),
+        "plaster": material("plaster", base=(226, 208, 176), detail="concrete_wall_007", tex_scale=0.4, windows=((40, 50, 60), 1.6, 1.4, 0.35)),
+        "tile_roof": material("tile_roof", tex="clay_roof_tiles_02", tex_scale=0.6, rough=0.7),
+        "grey_roof": material("grey_roof", tex="grey_roof_tiles", tex_scale=0.6, rough=0.7),
+        "factory": material("factory", tex="factory_brick", tex_scale=0.4, windows=((50, 60, 70), 2.4, 3.0, 0.45)),
+        "concrete_flat": material("concrete_flat", base=(190, 186, 178), detail="concrete_wall_007", tex_scale=0.3, roof=(120, 118, 112)),
+        "apart": material("apart", base=(176, 172, 164), detail="concrete_wall_007", tex_scale=0.3, windows=((60, 80, 100), 1.8, 1.5, 0.5), roof=(105, 103, 100)),
+        "apart_warm": material("apart_warm", base=(206, 180, 150), detail="concrete_wall_007", tex_scale=0.3, windows=((60, 80, 100), 1.8, 1.5, 0.5), roof=(105, 103, 100)),
+        "office": material("office", base=(170, 176, 182), windows=((55, 85, 115), 1.4, 1.6, 0.7), roof=(90, 92, 96), rough=0.5),
+        "glass": material("glass", base=(120, 150, 170), windows=((60, 105, 150), 1.2, 1.4, 0.88), roof=(80, 86, 92), rough=0.25, metal=0.3),
+        "glass_dark": material("glass_dark", base=(80, 90, 100), windows=((40, 70, 110), 1.0, 1.3, 0.9), roof=(70, 72, 76), rough=0.2, metal=0.4),
+        "stone": material("stone", base=(214, 204, 184), detail="concrete_wall_007", tex_scale=0.4, windows=((50, 60, 70), 2.0, 2.6, 0.3)),
+        "metal": material("metal", tex="metal_plate", tex_scale=0.5, rough=0.4, metal=0.6),
+        "dark": material("dark", base=(40, 40, 42)),
+        "white": material("white", base=(235, 235, 232), rough=0.5),
+        "green_roof": material("green_roof", base=(80, 130, 100), rough=0.5, metal=0.3),
+        "solar": material("solar", base=(25, 45, 90), rough=0.15, metal=0.5),
+        "asphalt": material("asphalt", tex="asphalt_04", tex_scale=0.3),
+        "cobble": material("cobble", tex="red_brick_03", tex_scale=1.2, tint_col=(150, 140, 130)),
+        "leaf": material("leaf", base=(60, 110, 40)),
+        "bark": material("bark", base=(70, 48, 30)),
+        "water": material("water", base=(50, 130, 160), rough=0.3),
+        "red": material("red", base=(190, 40, 40), rough=0.5),
+        "grass": material("grass", base=(90, 130, 50)),
+        "field": material("field", base=(190, 168, 90)),
+        "sand": material("sand", base=(196, 176, 130)),
+    }
+
+
+def tree(x, y, s=1.0):
+    mt = M()
+    cyl(x, y, 0, 0.18 * s, 1.6 * s, mt["bark"], 6)
+    sphere(x, y, 2.4 * s, 1.3 * s, mt["leaf"], 2, 0.9)
+
+
+def house(x, y, rot, mt, rng, era):
+    w = rng.uniform(3.5, 5.0)
+    d = rng.uniform(3.0, 4.0)
+    h = rng.uniform(2.6, 3.4) * (1 if rng.random() < 0.6 else 1.7)
+    wall = mt["brick_house"] if rng.random() < 0.6 else mt["plaster"]
+    box(x, y, 0, w, d, h, wall, rot)
+    gable(x, y, h, w, d, rng.uniform(1.3, 1.9), mt["tile_roof"] if rng.random() < 0.75 else mt["grey_roof"], rot)
+    if rng.random() < 0.3:
+        box(x + 0.8, y, h, 0.5, 0.5, 1.6, mt["brick_house"], rot)
+
+
+def factory(x, y, rot, mt, rng, size=1.0, chimneys=2):
+    w, d, h = 12 * size, 7 * size, 5 * size
+    box(x, y, 0, w, d, h, mt["factory"], rot)
+    c, s = math.cos(rot), math.sin(rot)
+    n = 4
+    for i in range(n):   # testere dişi çatı
+        ox = -w / 2 + w / n * (i + 0.5)
+        gable(x + ox * c, y + ox * s, h, w / n - 0.3, d, 1.6 * size, mt["metal"], rot + math.pi / 2, 0.1)
+    for k in range(chimneys):
+        ox = -w / 2 + 1.5 + k * 2.6
+        cyl(x + ox * c - (d / 2 + 1.2) * -s, y + ox * s + (d / 2 + 1.2) * c, 0, 0.75 * size, 14 * size, mt["factory"], 12, 0.55 * size)
+
+
+def church(x, y, rot, mt):
+    box(x, y, 0, 9, 5, 6, mt["stone"], rot)
+    gable(x, y, 6, 9, 5, 2.8, mt["grey_roof"], rot)
+    c, s = math.cos(rot), math.sin(rot)
+    tx, ty = x - 5.5 * c, y - 5.5 * s
+    box(tx, ty, 0, 3, 3, 11, mt["stone"], rot)
+    cyl(tx, ty, 11, 2.0, 6, mt["grey_roof"], 4, 0.05).rotation_euler.z = rot + math.pi / 4
+
+
+def town_hall(x, y, rot, mt):
+    box(x, y, 0, 10, 7, 7, mt["stone"], rot)
+    box(x, y, 7, 4, 4, 2, mt["stone"], rot)
+    sphere(x, y, 9.5, 2.2, mt["green_roof"], 3, 0.9)
+    gable(x, y, 7, 10, 7, 1.0, mt["grey_roof"], rot)
+
+
+def apartment(x, y, rot, mt, rng, floors):
+    w = rng.uniform(6, 9)
+    d = rng.uniform(5, 7)
+    h = floors * 3.0
+    box(x, y, 0, w, d, h, mt["apart"] if rng.random() < 0.6 else mt["apart_warm"], rot)
+    box(x, y, h, w + 0.3, d + 0.3, 0.5, mt["concrete_flat"], rot)
+    for _ in range(2):
+        box(x + rng.uniform(-w / 3, w / 3), y + rng.uniform(-d / 3, d / 3), h + 0.5, 1.0, 1.0, 0.8, mt["metal"], rot)
+
+
+def office_tower(x, y, rot, mt, rng, floors, glass=False):
+    w = rng.uniform(7, 10)
+    d = rng.uniform(7, 10)
+    floors = max(3, min(floors, 10 if glass else 9))
+    h = floors * 3.2
+    m = mt["glass"] if glass else mt["office"]
+    box(x, y, 0, w, d, h, m, rot)
+    if glass and rng.random() < 0.7:   # kademeli üst kısım
+        box(x, y, h, w * 0.7, d * 0.7, h * 0.35, mt["glass_dark"], rot)
+        h *= 1.3
+        if rng.random() < 0.5:
+            cyl(x, y, h, 0.15, 6, mt["metal"], 6)
+    box(x, y, h, w * 0.4, d * 0.4, 1.2, mt["metal"], rot)
+
+
+def cooling_tower(x, y, mt):
+    bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=5, depth=16, location=(x, y, 8))
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.subdivide(number_cuts=10)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    o = bpy.context.active_object
+    for v in o.data.vertices:
+        t = (v.co.z / 8.0 - 0.25) / 1.25      # boğaz noktası üst-orta
+        k = 0.62 + 0.38 * (t * t)
+        v.co.x *= k
+        v.co.y *= k
+    o.data.materials.append(mt["concrete_flat"])
+    bpy.ops.object.shade_smooth()
+
+
+def solar_field(x, y, rot, mt, n=4):
+    c, s = math.cos(rot), math.sin(rot)
+    for i in range(n):
+        ox = (i - n / 2) * 2.4
+        o = box(x + ox * c, y + ox * s, 0.6, 1.6, 7, 0.12, mt["solar"], rot)
+        o.rotation_euler.y = 0.0
+
+
+def wind_turbine(x, y, mt):
+    cyl(x, y, 0, 0.35, 22, mt["white"], 10, 0.2)
+    box(x, y, 21.6, 2.4, 1.2, 1.0, mt["white"])
+    hub = mathutils.Vector((x - 1.3, y, 22.1))
+    for k in range(3):
+        a = k * math.tau / 3 + 0.4
+        d = mathutils.Vector((0, math.cos(a), math.sin(a)))      # kanat yönü (YZ düzleminde)
+        w = mathutils.Vector((0, -math.sin(a), math.cos(a))) * 0.35
+        tip = hub + d * 9.0
+        obj_from([hub + w, hub - w, tip - w * 0.3, tip + w * 0.3], [(0, 1, 2, 3)], mt["white"], "blade")
+
+
+def streets(mt, radius, era):
+    m = mt["cobble"] if era == 0 else mt["asphalt"]
+    w = 2.6 if era < 2 else 3.6
+    for ang in (0.0, math.pi / 2):
+        o = box(0, 0, 0, radius * 2.1, w, 0.05, m, ang)
+    o = box(0, 0, 0, 9, 9, 0.06, m)
+
+
+# --- Şehir yerleşimi -------------------------------------------------------------------
+def build_city(era, level):
+    mt = M()
+    rng = np.random.default_rng(1000 + era)
+    radius = [16, 22, 28][level]
+    streets(mt, radius, era)
+    # Merkez yapılar
+    if era <= 1:
+        church(-6, 6, 0.0, mt)
+        town_hall(7, -7, math.pi / 2, mt)
+    elif era == 2:
+        town_hall(7, -7, math.pi / 2, mt)
+        office_tower(-7, 7, 0, mt, rng, 8)
+    else:
+        office_tower(-7, 7, 0, mt, rng, 13, glass=True)
+        office_tower(7, -7, 0, mt, rng, 10, glass=True)
+    # Bloklar: kutupsal ızgara üzerinde parseller (seviye arttıkça dış halkalar dolar)
+    slots = []
+    for ring in range(1, 9):
+        r = 6 + ring * 4.2
+        n = int(2 * math.pi * r / 7.5)
+        for k in range(n):
+            a = k / n * math.tau + ring * 0.37
+            px, py = r * math.cos(a), r * math.sin(a)
+            if abs(px) < 2.8 or abs(py) < 2.8:   # caddelere bina koyma
+                continue
+            if max(abs(px), abs(py)) < 11:
+                continue
+            slots.append((px, py, r))
+    rng.shuffle(slots)
+    slots.sort(key=lambda t: t[2] + rng.uniform(0, 6))
+    used = 0
+    max_r = radius
+    for px, py, r in slots:
+        if r > max_r:
+            continue
+        rot = math.atan2(py, px) + (math.pi / 2 if rng.random() < 0.5 else 0)
+        rot = round(rot / (math.pi / 2)) * (math.pi / 2) + rng.uniform(-0.08, 0.08)
+        centre_k = 1.0 - r / (max_r + 6)
+        roll = rng.random()
+        if era == 0:
+            if r > max_r - 6 and roll < 0.12 and level >= 1:
+                factory(px, py, rot, mt, rng, 0.8, 2)
+            elif roll < 0.12:
+                tree(px, py, rng.uniform(0.8, 1.1))
+            else:
+                house(px, py, rot, mt, rng, era)
+        elif era == 1:
+            if r > max_r - 6 and roll < 0.14:
+                factory(px, py, rot, mt, rng, 1.0, 3)
+            elif roll < 0.45 + centre_k * 0.3:
+                apartment(px, py, rot, mt, rng, int(rng.integers(3, 6 + level)))
+            elif roll < 0.55:
+                tree(px, py)
+            else:
+                house(px, py, rot, mt, rng, era)
+        elif era == 2:
+            if r > max_r - 5 and roll < 0.08 and level >= 1:
+                cooling_tower(px, py, mt)
+            elif roll < 0.10 + centre_k * 0.45:
+                office_tower(px, py, rot, mt, rng, int(rng.integers(5, 8 + level * 2) * (0.6 + centre_k)))
+            elif roll < 0.72:
+                apartment(px, py, rot, mt, rng, int(rng.integers(3, 7)))
+            else:
+                tree(px, py, 1.1)
+        else:
+            if r > max_r - 6 and roll < 0.10:
+                solar_field(px, py, rot, mt, 3)
+            elif r > max_r - 3 and roll < 0.16 and level >= 1:
+                wind_turbine(px, py, mt)
+            elif roll < 0.12 + centre_k * 0.5:
+                office_tower(px, py, rot, mt, rng, int(rng.integers(6, 9 + level * 2) * (0.6 + centre_k)), glass=True)
+            elif roll < 0.70:
+                apartment(px, py, rot, mt, rng, int(rng.integers(3, 8)))
+            else:
+                tree(px, py, 1.2)
+        used += 1
+    return used
+
+
+# --- Birimler ---------------------------------------------------------------------
+def soldier(x, y, mt, uni, helmet, gun=True, rot=0.0):
+    cyl(x, y, 0, 0.16, 0.85, uni, 8)                 # bacaklar
+    cyl(x, y, 0.85, 0.24, 0.75, uni, 8, 0.2)          # gövde
+    sphere(x, y, 1.78, 0.15, mt["skin"], 2)
+    sphere(x, y, 1.86, 0.17, helmet, 2, 0.55)
+    if gun:
+        o = box(x + 0.22, y + 0.1, 1.0, 0.06, 0.06, 1.1, mt["dark"])
+        o.rotation_euler = (0.0, -0.5, rot)
+    box(x - 0.2, y, 1.0, 0.25, 0.35, 0.5, mt["pack"])   # sırt çantası
+
+
+def horse(x, y, mt, rider_uni, rot=0.0):
+    c, s = math.cos(rot), math.sin(rot)
+    body = mt["horse"]
+    box(x, y, 1.1, 2.0, 0.7, 0.8, body, rot)
+    for dx in (-0.75, 0.75):
+        for dy in (-0.22, 0.22):
+            cyl(x + dx * c - dy * s, y + dx * s + dy * c, 0, 0.09, 1.15, body, 6)
+    nx, ny = x + 1.05 * c, y + 1.05 * s
+    box(nx, ny, 1.55, 0.45, 0.36, 0.85, body, rot)                       # boyun
+    box(nx + 0.3 * c, ny + 0.3 * s, 2.15, 0.85, 0.32, 0.36, body, rot)    # baş
+    box(x - 1.05 * c, y - 1.05 * s, 1.0, 0.15, 0.12, 0.9, mt["dark"], rot)   # kuyruk
+    cyl(x, y, 1.9, 0.22, 0.7, rider_uni, 8, 0.18)
+    sphere(x, y, 2.75, 0.15, mt["skin"], 2)
+    sphere(x, y, 2.83, 0.17, mt["dark"], 2, 0.6)
+
+
+def tank_m(x, y, mt, paint, rot=0.0, modern=False):
+    c, s = math.cos(rot), math.sin(rot)
+    box(x, y, 0.45, 5.4, 3.0, 0.9, paint, rot)
+    for side in (-1.55, 1.55):
+        box(x - side * s, y + side * c, 0, 5.8, 0.75, 0.95, mt["dark"], rot)
+    t = cyl(x - 0.3 * c, y - 0.3 * s, 1.35, 1.1, 0.75, paint, 10, 0.95)
+    o = box(x + 1.9 * c, y + 1.9 * s, 1.62, 3.6, 0.22, 0.22, paint, rot)
+
+
+def apc_m(x, y, mt, paint, rot=0.0):
+    c, s = math.cos(rot), math.sin(rot)
+    box(x, y, 0.6, 4.6, 2.3, 1.5, paint, rot)
+    box(x - 0.3 * c, y - 0.3 * s, 2.1, 2.0, 1.8, 0.5, paint, rot)
+    for dx in (-1.6, -0.55, 0.55, 1.6):
+        for dy in (-1.2, 1.2):
+            o = cyl(x + dx * c - dy * s, y + dx * s + dy * c, 0.15, 0.5, 0.35, mt["dark"], 10)
+            o.rotation_euler = (math.pi / 2, 0, rot)
+            o.location.z = 0.5
+
+
+def artillery_m(x, y, mt, paint, rot=0.0):
+    c, s = math.cos(rot), math.sin(rot)
+    box(x, y, 0.6, 1.8, 1.4, 0.5, paint, rot)
+    for dy in (-0.9, 0.9):
+        o = cyl(x - dy * s, y + dy * c, 0.0, 0.65, 0.2, mt["dark"], 12)
+        o.rotation_euler = (math.pi / 2, 0, rot)
+        o.location.z = 0.65
+    o = cyl(x, y, 0.9, 0.13, 3.8, paint, 8)
+    o.rotation_euler = (0, math.radians(62), rot)
+    o.location = (x + 1.6 * c, y + 1.6 * s, 1.7)
+    box(x - 1.6 * c, y - 1.6 * s, 0.15, 2.4, 0.25, 0.2, paint, rot)
+
+
+def missile_m(x, y, mt, paint, rot=0.0):
+    c, s = math.cos(rot), math.sin(rot)
+    box(x, y, 0.6, 7.0, 2.4, 0.8, paint, rot)
+    box(x - 2.7 * c, y - 2.7 * s, 1.4, 1.6, 2.4, 1.5, paint, rot)
+    for dx in (-2.6, -0.8, 1.0, 2.6):
+        for dy in (-1.2, 1.2):
+            o = cyl(x + dx * c - dy * s, y + dx * s + dy * c, 0.0, 0.5, 0.35, mt["dark"], 10)
+            o.rotation_euler = (math.pi / 2, 0, rot)
+            o.location.z = 0.5
+    tilt = math.radians(55)
+    ax = mathutils.Vector((math.sin(tilt) * c, math.sin(tilt) * s, math.cos(tilt)))
+    base = mathutils.Vector((x - 1.2 * c, y - 1.2 * s, 1.6))
+    o = cyl(0, 0, 0, 0.42, 5.6, mt["white"], 14)
+    o.rotation_euler = (0, tilt, rot)
+    o.location = base + ax * 2.8
+    n = cyl(0, 0, 0, 0.42, 1.0, mt["red"], 14, 0.0)
+    n.rotation_euler = (0, tilt, rot)
+    n.location = base + ax * 6.1
+
+
+def jet(x, y, z, mt, paint, rot=0.0):
+    c, s = math.cos(rot), math.sin(rot)
+    o = cyl(0, 0, 0, 0.45, 7.0, paint, 14, 0.25)
+    o.rotation_euler = (0, math.pi / 2, rot)
+    o.location = (x, y, z)
+    n = cyl(0, 0, 0, 0.25, 1.4, paint, 14, 0.0)
+    n.rotation_euler = (0, math.pi / 2, rot)
+    n.location = (x + 4.1 * c, y + 4.1 * s, z)
+    w = obj_from([(x + 1.0 * c, y + 1.0 * s, z), (x - 1.8 * c - 3.8 * s, y - 1.8 * s + 3.8 * c, z), (x - 2.4 * c - 3.8 * s, y - 2.4 * s + 3.8 * c, z),
+                  (x - 2.0 * c, y - 2.0 * s, z), (x - 2.4 * c + 3.8 * s, y - 2.4 * s - 3.8 * c, z), (x - 1.8 * c + 3.8 * s, y - 1.8 * s - 3.8 * c, z)],
+                 [(0, 1, 2, 3), (0, 3, 4, 5)], paint, "wing")
+    w.modifiers.new("t", "SOLIDIFY").thickness = 0.12
+    f = obj_from([(x - 2.2 * c, y - 2.2 * s, z), (x - 3.4 * c, y - 3.4 * s, z + 1.6), (x - 3.9 * c, y - 3.9 * s, z + 1.6), (x - 3.5 * c, y - 3.5 * s, z)], [(0, 1, 2, 3)], paint, "fin")
+    f.modifiers.new("t", "SOLIDIFY").thickness = 0.1
+    sphere(x + 2.2 * c, y + 2.2 * s, z + 0.35, 0.45, mt["canopy"], 2, 0.6)
+
+
+def drone_m(x, y, z, mt):
+    o = cyl(0, 0, 0, 0.35, 4.2, mt["white"], 12, 0.2)
+    o.rotation_euler = (0, math.pi / 2, 0)
+    o.location = (x, y, z)
+    w = box(x + 0.2, y, z + 0.15, 0.7, 7.5, 0.08, mt["white"])
+    box(x - 1.9, y, z + 0.1, 0.5, 2.2, 0.06, mt["white"])
+    sphere(x + 1.6, y, z + 0.1, 0.42, mt["dark"], 2, 0.9)
+
+
+UNITS = {
+    # ad: (oluşturucu, kadraj genişliği m, odak yüksekliği m)
+    "infantry": (lambda mt: [soldier(px, py, mt, mt["uniform"], mt["helmet"]) for px, py in ((-1.2, -0.6), (0.2, -1.3), (1.2, 0.2), (-0.4, 0.9), (0.8, 1.6))], 7.5, 1.0),
+    "cavalry": (lambda mt: [horse(px, py, mt, mt["uniform"]) for px, py in ((-1.2, -1.2), (1.4, 1.0))], 9.5, 1.3),
+    "tank": (lambda mt: [tank_m(-1.6, -2.2, mt, mt["olive"]), tank_m(1.6, 2.2, mt, mt["olive"])], 14.0, 1.0),
+    "artillery": (lambda mt: [artillery_m(-1.4, -1.8, mt, mt["olive"]), artillery_m(1.4, 1.8, mt, mt["olive"])], 10.0, 1.0),
+    "mech": (lambda mt: [apc_m(-1.4, -2.0, mt, mt["olive2"]), apc_m(1.4, 2.0, mt, mt["olive2"])], 13.0, 1.0),
+    "missile": (lambda mt: [missile_m(0, 0, mt, mt["olive2"])], 13.0, 1.6),
+    "aircraft": (lambda mt: [jet(0, 0, 6.0, mt, mt["grey_paint"])], 12.0, 5.5),
+    "drone": (lambda mt: [drone_m(0, 0, 5.0, mt)], 9.0, 4.5),
+}
+
+
+def unit_mats(mt):
+    mt["uniform"] = material("uniform", base=(92, 100, 62))
+    mt["helmet"] = material("helmet", base=(70, 78, 50), rough=0.5)
+    mt["skin"] = material("skin", base=(222, 180, 140))
+    mt["pack"] = material("pack", base=(110, 96, 70))
+    mt["horse"] = material("horse", base=(110, 70, 40))
+    mt["olive"] = material("olive", base=(86, 96, 58), rough=0.6, metal=0.2)
+    mt["olive2"] = material("olive2", base=(96, 104, 72), rough=0.6, metal=0.2)
+    mt["grey_paint"] = material("grey_paint", base=(150, 158, 166), rough=0.35, metal=0.4)
+    mt["canopy"] = material("canopy", base=(40, 60, 90), rough=0.05, metal=0.5)
+    return mt
+
+
+def do_units():
+    for name, (fn, width, look) in UNITS.items():
+        sc, cam = reset_scene()
+        _mats.clear()
+        mt = unit_mats(M())
+        fn(mt)
+        render_sprite(sc, cam, "unit_" + name, width, 256, 224, look_up=look)
+        # İkon: aynı model, daha sıkı kadraj
+        render_sprite(sc, cam, "unit_" + name, width * 0.95, 128, 128, look_up=look, folder=ICONS)
+
+
+# --- Bina ve kaynak ikonları ------------------------------------------------------------
+def columns(x, y, mt, n=4, w=8.0, h=5.0, rot=0.0):
+    c, s = math.cos(rot), math.sin(rot)
+    for i in range(n):
+        ox = -w / 2 + w / (n - 1) * i
+        cyl(x + ox * c + 2.4 * -s * 0 - 3.0 * s, y + ox * s + 3.0 * c, 0.6, 0.32, h, mt["white"], 12)
+
+
+def classical(mt, dome=False):
+    box(0, 0, 0, 10, 6, 0.6, mt["stone"])
+    box(0, -0.6, 0.6, 9, 4.6, 5.0, mt["stone"])
+    for i in range(5):
+        cyl(-4 + i * 2.0, 2.4, 0.6, 0.32, 5.0, mt["white"], 12)
+    gable(0, 0.4, 5.6, 6.2, 10.4, 1.8, mt["stone"], math.pi / 2, 0.2)
+    if dome:
+        cyl(0, -0.6, 5.6, 2.2, 1.6, mt["stone"], 20)
+        sphere(0, -0.6, 7.2, 2.2, mt["green_roof"], 3, 0.9)
+
+
+def harbor_scene(mt):
+    box(0, 0, -0.38, 16, 16, 0.42, mt["water"])
+    box(0, -2, 0, 12, 3, 0.7, mt["concrete_flat"])
+    box(-3, -5, 0, 4, 3, 3, mt["brick_house"])
+    gable(-3, -5, 3, 4, 3, 1.2, mt["tile_roof"])
+    cyl(3, -2, 0.7, 0.3, 8, mt["red"], 8)
+    o = box(3, -0.5, 8.4, 0.4, 5.0, 0.4, mt["red"])
+    box(-1, 2.5, 0, 9, 2.6, 1.2, mt["dark"])
+    box(-2, 2.5, 1.2, 3, 2.0, 1.6, mt["white"])
+
+
+def cross(mt):
+    box(0, 0, 0, 9, 6, 6, material("hosp", base=(232, 232, 228), windows=((70, 100, 130), 1.8, 1.6, 0.5), roof=(150, 150, 150)))
+    box(2.5, 3.05, 3.2, 2.2, 0.1, 0.7, mt["red"])
+    box(2.5, 3.05, 2.45, 0.7, 0.1, 2.2, mt["red"])
+    box(-3, 0, 6, 2.5, 2.5, 0.3, material("heli", base=(60, 60, 64)))
+
+
+BUILDINGS = {
+    "farm": lambda mt: (box(0, 0, 0, 10, 8, 0.05, mt["field"]), box(-2.5, -1.5, 0, 4, 3, 3, material("barn", base=(150, 46, 38), detail="concrete_wall_007", tex_scale=0.4)), gable(-2.5, -1.5, 3, 4, 3, 1.6, mt["grey_roof"]), cyl(2.5, 2, 0, 0.9, 1.2, mt["field"], 12, 0.3)),
+    "factory": lambda mt: factory(0, 0, 0.0, mt, np.random.default_rng(1), 0.8, 2),
+    "university": lambda mt: classical(mt, dome=True),
+    "barracks": lambda mt: (box(0, 0, 0, 11, 4.5, 3.4, mt["brick_house"]), gable(0, 0, 3.4, 11, 4.5, 1.4, mt["grey_roof"]), cyl(6.5, 3, 0, 0.08, 7, mt["metal"], 6), box(7.2, 3, 6.0, 1.4, 0.05, 0.9, mt["red"])),
+    "market": lambda mt: [(box(x, y, 0, 2.2, 2.2, 1.6, mt["plaster"]), gable(x, y, 1.6, 2.2, 2.2, 0.8, material("awn%d" % k, base=c_)))
+                          for k, (x, y, c_) in enumerate([(-3, -3, (190, 60, 50)), (0, -3, (60, 120, 180)), (3, -3, (220, 180, 60)), (-3, 1, (70, 150, 80)), (3, 1, (190, 60, 50)), (0, 1, (220, 180, 60))])],
+    "mega_factory": lambda mt: factory(0, 0, 0.0, mt, np.random.default_rng(2), 1.1, 4),
+    "power_plant": lambda mt: (cooling_tower(-3.5, 2, mt), cooling_tower(4, -3, mt), box(3, 5, 0, 6, 4, 5, mt["concrete_flat"])),
+    "research_lab": lambda mt: (box(0, 0, 0, 10, 7, 5, mt["office"]), sphere(2, 0, 5, 2.4, mt["white"], 3, 1.0), box(-3, 0, 5, 1, 1, 3, mt["metal"])),
+    "data_center": lambda mt: (box(0, 0, 0, 12, 8, 4, material("dc", base=(70, 76, 84), windows=((60, 140, 200), 0.6, 0.8, 0.3), roof=(110, 112, 116), emit=2.0)), [box(-4 + i * 2.6, -1.5 + (i % 2) * 3, 4, 1.8, 1.8, 1.0, mt["metal"]) for i in range(4)]),
+    "solar_farm": lambda mt: solar_field(0, 0, 0.0, mt, 5),
+    "finance_center": lambda mt: office_tower(0, 0, 0.0, mt, np.random.default_rng(5), 4, glass=True),
+    "harbor": harbor_scene,
+    "bank": lambda mt: classical(mt, dome=False),
+    "hospital": cross,
+    "arms_factory": lambda mt: (factory(0, 1.5, 0.0, mt, np.random.default_rng(3), 0.7, 1), tank_m(-0.5, -5.5, mt, material("olive", base=(86, 96, 58), rough=0.6, metal=0.2))),
+}
+
+RESOURCES = {
+    "food": lambda mt: [sphere(-0.5, 0, 1.15, 1.15, mt["apple"], 3, 0.92), cyl(-0.45, 0, 2.0, 0.07, 0.6, mt["bark"], 6), sphere(-0.15, 0, 2.45, 0.35, mt["leaf"], 2, 0.3),
+                        sphere(1.2, 0.8, 0.6, 0.75, mt["wheat"], 3, 0.55)],
+    "industry": lambda mt: [cyl(0, 0, 0, 2.0, 0.8, mt["steel"], 24)] + [box(2.2 * math.cos(k * math.tau / 8), 2.2 * math.sin(k * math.tau / 8), 0, 0.9, 0.9, 0.8, mt["steel"], k * math.tau / 8) for k in range(8)] + [cyl(0, 0, 0.0, 0.8, 0.9, mt["dark"], 16)],
+    "gold": lambda mt: [cyl(dx, dy, k * 0.34, 1.0, 0.3, mt["gold"], 24) for dx, dy, n in ((-0.8, 0.4, 5), (1.0, -0.4, 3), (0.2, 1.6, 2)) for k in range(n)],
+    "science": lambda mt: [sphere(0, 0, 1.3, 1.3, mt["flask"], 3), cyl(0, 0, 2.3, 0.45, 1.6, mt["flask"], 16), sphere(0, 0, 1.1, 1.05, mt["liquid"], 3, 0.8)],
+    "manpower": lambda mt: soldier(0, 0, mt, mt["uniform"], mt["helmet"]),
+}
+
+
+def do_icons():
+    for name, fn in BUILDINGS.items():
+        sc, cam = reset_scene()
+        _mats.clear()
+        mt = unit_mats(M())
+        fn(mt)
+        width, look = {"finance_center": (30.0, 7.5), "power_plant": (24.0, 5.0)}.get(name, (19.0, 3.2))
+        render_sprite(sc, cam, "b_" + name, width, 128, 128, look_up=look, folder=ICONS)
+    for name, fn in RESOURCES.items():
+        sc, cam = reset_scene()
+        sc.objects["Ground"].hide_render = True
+        _mats.clear()
+        mt = unit_mats(M())
+        mt["wheat"] = material("wheat", base=(206, 150, 70))
+        mt["apple"] = material("apple", base=(200, 36, 30), rough=0.35)
+        mt["steel"] = material("steel", base=(170, 176, 184), rough=0.3, metal=0.9)
+        mt["gold"] = material("goldm", base=(255, 196, 70), rough=0.2, metal=1.0)
+        mt["flask"] = material("flask", base=(200, 230, 240), rough=0.05)
+        mt["liquid"] = material("liquid", base=(80, 220, 160), rough=0.2, emit=0.0)
+        fn(mt)
+        look = 1.2 if name != "manpower" else 0.95
+        render_sprite(sc, cam, "r_" + name, 6.0 if name != "manpower" else 2.6, 64, 64, look_up=look, folder=ICONS)
+
+
+def do_cities():
+    eras = [int(e) for e in os.environ.get("ERAS", "0,1,2,3").split(",")]
+    for era in eras:
+        for level in range(3):
+            sc, cam = reset_scene(sun_tilt=30)   # daha dik güneş: kule gölgeleri kadraja sığar
+            _mats.clear()
+            n = build_city(era, level)
+            render_sprite(sc, cam, "city_%d_%d" % (era, level), 100, 896, 768, look_up=14)
+            print("city", era, level, "parts", n)
+
+
+if __name__ == "__main__":
+    if WHAT in ("cities", "all"):
+        do_cities()
+    if WHAT in ("units", "all"):
+        do_units()
+    if WHAT in ("icons", "all"):
+        do_icons()
+    with open(META_PATH, "w") as f:
+        json.dump(META, f, indent=1)
+    print("SPRITES DONE")

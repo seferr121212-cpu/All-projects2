@@ -3,7 +3,8 @@ extends Node2D
 ## Haritadaki şehir-devlet görseli. Nüfus, inşa edilen binalar ve çağa göre değişir:
 ## 1900'de tuğla evler ve duman, 2026'da gökdelenler ve güneş panelleri.
 
-const CLICK_RADIUS: float = 130.0
+const CLICK_RADIUS: float = 170.0
+const SPRITE_SCALE: float = 0.8
 
 @onready var _ring: Line2D = $SelectionRing
 @onready var _label: Label = $NameLabel
@@ -103,7 +104,7 @@ func refresh() -> void:
 	_label.add_theme_color_override("font_color", col.lightened(0.45))
 	_label.reset_size()
 	_label.position.x = -_label.size.x * 0.5
-	_smoke.emitting = _era <= 1
+	_smoke.emitting = false   # fabrika bacaları artık sprite içinde
 	_smoke.position = Vector2(-12, -200)
 	_update_sprite()
 	queue_redraw()
@@ -120,12 +121,17 @@ func _update_sprite() -> void:
 	var path: String = "res://assets/sprites/city_%d_%d.png" % [clampi(_era, 0, 3), level]
 	if _sprite == null:
 		_sprite = Sprite2D.new()
-		_sprite.scale = Vector2(0.8, 0.8)
-		_sprite.offset = Vector2(0, -127)
-		_sprite.z_index = 0
+		_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		add_child(_sprite)
 		move_child(_sprite, 0)
 	_sprite.texture = load(path)
+	var key: String = path.get_file().get_basename()
+	if Art.meta(key).is_empty():
+		_sprite.scale = Vector2(0.8, 0.8)
+		_sprite.offset = Vector2(0, -127)
+	else:
+		_sprite.scale = Vector2(SPRITE_SCALE, SPRITE_SCALE)
+		_sprite.offset = Art.ground_offset(key)
 
 
 func _draw() -> void:
@@ -134,9 +140,9 @@ func _draw() -> void:
 	var pts: PackedVector2Array = PackedVector2Array()
 	for i: int in 41:
 		var a: float = TAU * i / 40.0
-		pts.append(Vector2(cos(a) * 172.0, sin(a) * 86.0))
+		pts.append(Vector2(cos(a) * 196.0, sin(a) * 98.0))
 	draw_polyline(pts, Color(col, 0.85), 3.0, true)
-	var pole_base: Vector2 = Vector2(-130, 8)
+	var pole_base: Vector2 = Vector2(-176, 10)
 	draw_line(pole_base, pole_base + Vector2(0, -64), Color("d8dde6"), 2.5)
 	draw_colored_polygon(PackedVector2Array([
 		pole_base + Vector2(0, -64), pole_base + Vector2(30, -54), pole_base + Vector2(0, -44)]), col)
