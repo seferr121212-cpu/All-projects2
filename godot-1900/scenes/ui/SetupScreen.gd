@@ -2,6 +2,7 @@ extends Control
 ## Oyun başlangıç ekranı: ideoloji + zorluk seçimi.
 
 const WORLD_MAP_SCENE: String = "res://scenes/main/WorldMap.tscn"
+const SETTINGS: String = "user://settings.cfg"
 const MODIFIER_LABELS: Dictionary = {
 	"trade": "Ticaret", "science": "Bilim", "war_stability": "Savaş İstikrarı",
 	"military_production": "Askeri Üretim", "construction": "İnşaat", "diplomacy": "Diplomasi",
@@ -31,6 +32,7 @@ func _ready() -> void:
 	_ideology_option.item_selected.connect(_on_ideology_selected)
 	_difficulty_option.item_selected.connect(_on_difficulty_selected)
 	_start_button.pressed.connect(_on_start_pressed)
+	_add_tutorial_option()
 	_add_load_buttons()
 
 	_on_ideology_selected(0)
@@ -55,7 +57,27 @@ func _on_difficulty_selected(index: int) -> void:
 	_difficulty_desc.text = GameManager.DIFFICULTY_INFO[d]["description"]
 
 
+var _tutorial_check: CheckBox
+
+
+func _add_tutorial_option() -> void:
+	var box: Node = _start_button.get_parent()
+	_tutorial_check = CheckBox.new()
+	_tutorial_check.text = "Öğreticiyi göster (adım adım anlatım)"
+	var cfg: ConfigFile = ConfigFile.new()
+	cfg.load(SETTINGS)
+	_tutorial_check.button_pressed = not bool(cfg.get_value("game", "tutorial_done", false))
+	box.add_child(_tutorial_check)
+	box.move_child(_tutorial_check, _start_button.get_index())
+
+
 func _on_start_pressed() -> void:
+	GameManager.show_tutorial = _tutorial_check.button_pressed
+	if _tutorial_check.button_pressed:
+		var cfg: ConfigFile = ConfigFile.new()
+		cfg.load(SETTINGS)
+		cfg.set_value("game", "tutorial_done", true)   # sonraki oyunlarda varsayılan kapalı
+		cfg.save(SETTINGS)
 	var ideology_id: String = _ideology_ids[_ideology_option.selected]
 	var difficulty: int = _difficulty_option.get_selected_id()
 	GameManager.start_new_game(ideology_id, difficulty as GameManager.Difficulty)

@@ -8,6 +8,8 @@ const DIPLOMACY_PANEL: GDScript = preload("res://scenes/ui/DiplomacyPanel.gd")
 const BORDER_PANEL: GDScript = preload("res://scenes/ui/BorderPanel.gd")
 const MILITARY_PANEL: GDScript = preload("res://scenes/ui/MilitaryPanel.gd")
 const ECONOMY_PANEL: GDScript = preload("res://scenes/ui/EconomyPanel.gd")
+const TUTORIAL: GDScript = preload("res://scenes/ui/Tutorial.gd")
+var dock_buttons: Dictionary = {}   # panel adı → alt çubuk düğmesi
 const EVENT_POPUP: PackedScene = preload("res://scenes/ui/EventPopup.tscn")
 const END_SCREEN: PackedScene = preload("res://scenes/ui/EndScreen.tscn")
 const LEVEL_COLORS: Dictionary = {
@@ -171,6 +173,7 @@ func _build_dock() -> void:
 		var key: String = it[0]
 		b.pressed.connect(func() -> void: _toggle_panel(key))
 		h.add_child(b)
+		dock_buttons[key] = b
 
 
 func _toggle_panel(key: String) -> void:
@@ -186,6 +189,12 @@ func bind_map(map: Node) -> void:
 	map.province_selected.connect(show_province)
 	_map = map
 	_add_save_buttons()
+	if GameManager.show_tutorial:
+		GameManager.show_tutorial = false
+		var tut: PanelContainer = TUTORIAL.new()
+		tut.hud = self
+		add_child(tut)
+		GameManager.set_paused(true)
 	GameManager.month_passed.connect(func(y: int, m: int) -> void:
 		if m == 0 and y > int(GameManager.START_YEAR) and not GameManager.ended:
 			SaveGame.save(_map, "auto"))   # her ocakta otomatik kayıt

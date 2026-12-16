@@ -84,6 +84,7 @@ static func load_game(tree: SceneTree, slot: String = "quick") -> String:
 	var g: Dictionary = d["game"]
 	GameManager.start_new_game(String(g["ideology"]), int(g["difficulty"]) as GameManager.Difficulty)
 	GameManager.pending_load = d
+	GameManager.show_tutorial = false
 	tree.change_scene_to_file(WORLD_MAP_SCENE)
 	return ""
 

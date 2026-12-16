@@ -1,4 +1,6 @@
-# 1900'den Günümüze: Şehir Devletleri (Godot 4.7)
+# Yüzyılın Devletleri (Godot 4.7)
+
+1900'den 2026'ya, 10 şehir devletinin büyük strateji oyunu (eski adı: "1900'den Günümüze: Şehir Devletleri").
 
 Fazlar 1–5 oynanabilir prototip; Blender görselleri, iller, sınır güvenliği, donanma, ekonomi ve yeni arayüz eklendi.
 
@@ -8,6 +10,7 @@ Fazlar 1–5 oynanabilir prototip; Blender görselleri, iller, sınır güvenli�
 - **Ordu:** kendi şehrini seç → sağ tık ile hedef şehre gönder (`Shift` = yarısı). Düşmana saldırmak için önce savaş ilan et.
 - **İl:** haritada boş bir yere sol tık → il paneli (arazi, komşular, istihbarat, tahkimat inşası).
 - **Alt komuta çubuğu:** **E** Ekonomi • **T** Teknoloji • **K** Ordu & Donanma • **B** Sınır güvenliği • **F** Diplomasi. Paneller paragraf yerine kart, ikon, çubuk ve istatistik kutularıyla kurulur (`scripts/UIKit.gd`, `scenes/ui/BasePanel.gd`).
+- **Öğretici:** açılış ekranındaki "Öğreticiyi göster" kutusu (ilk oyunda açık). 10 adım; çoğu adım istenen şey yapılınca kendiliğinden geçer, ilgili alt çubuk düğmesi parlar (`scenes/ui/Tutorial.gd`).
 - **Kayıt:** **F5** hızlı kayıt, **F9** hızlı yükleme (üst bardaki Kaydet/Yükle düğmeleri de aynı işi yapar); her Ocak'ta otomatik kayıt. Açılış ekranında "devam et" düğmeleri (`scripts/SaveGame.gd`).
 - **Zafer:** Askeri (10 şehir), Ekonomik (12.000 altın + 3 ticaret rotası), Bilimsel (Füzyon Projesi), Diplomatik (5 müttefik). 2026'ya kadar kazanamazsan oyun biter.
 - Veri: `data/*.json` (ideolojiler, teknolojiler, binalar, birimler, tarihsel olaylar).

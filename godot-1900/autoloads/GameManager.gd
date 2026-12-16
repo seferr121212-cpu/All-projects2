@@ -40,7 +40,8 @@ var buildings: Dictionary = {}
 var units: Dictionary = {}
 var ships: Dictionary = {}
 var events: Array = []
-var pending_load: Dictionary = {}   # SaveGame.load_game → WorldMap
+var pending_load: Dictionary = {}
+var show_tutorial: bool = false     # yeni oyunda öğretici açılsın mı   # SaveGame.load_game → WorldMap
 
 var _last_month_index: int = 0
 
