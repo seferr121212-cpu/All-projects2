@@ -45,6 +45,8 @@ const SERVICE_NAMES: Dictionary = { "police": "Güvenlik", "fire": "İtfaiye", "
 
 ## plans[city_id] = { roads, zones, water, objs, occ, next, stats }
 var plans: Dictionary = {}
+## Trafik BFS önbelleği (kaydedilmez): city_id -> { "sig": yol imzası, "v": { başlangıç -> [[kare, ağırlık], ...] } }
+var _bfs_cache: Dictionary = {}
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
@@ -56,11 +58,31 @@ func _ready() -> void:
 
 func reset() -> void:
 	plans.clear()
+	_bfs_cache.clear()
 
 
+## Her şehrin bir planı vardır: oyuncu şehirlerini oyuncu, diğerlerini yapay zekâ belediyesi (CityAI) yönetir.
 func has_plan(city_id: int) -> bool:
-	return plans.has(city_id) and EconomyManager.cities.has(city_id) \
-			and EconomyManager.cities[city_id]["owner"] == GameManager.PLAYER_ID
+	return plans.has(city_id) and EconomyManager.cities.has(city_id)
+
+
+## Şehir oyuncunun mu (planı düzenleyebilir mi)?
+func is_mine(city_id: int) -> bool:
+	return EconomyManager.cities.has(city_id) and EconomyManager.cities[city_id]["owner"] == GameManager.PLAYER_ID
+
+
+func owner_of(city_id: int) -> int:
+	return int(EconomyManager.cities[city_id]["owner"])
+
+
+## Oyuncu şehrinde "otomatik belediye" açık mı?
+func is_auto(city_id: int) -> bool:
+	return bool(plans.get(city_id, {}).get("auto", false))
+
+
+func set_auto(city_id: int, on: bool) -> void:
+	if plans.has(city_id):
+		plans[city_id]["auto"] = on
 
 
 func plan_of(city_id: int) -> Dictionary:
@@ -85,19 +107,21 @@ static func pdef(bid: String) -> Dictionary:
 
 # --- Kurulum --------------------------------------------------------------------------
 
-## Oyuncu şehirleri için başlangıç planı: mevcut nüfus ve binalardan bir kasaba kurar.
+## Tüm şehirler için başlangıç planı: mevcut nüfus ve binalardan bir kasaba kurar.
 func setup_player_cities() -> void:
-	for cid: int in EconomyManager.cities_of(GameManager.PLAYER_ID):
+	for cid: int in EconomyManager.cities:
 		if not plans.has(cid):
 			generate(cid)
 
 
-func _on_captured(city_id: int, new_owner: int, _old_owner: int) -> void:
-	if new_owner == GameManager.PLAYER_ID:
+## Fethedilen şehir planını korur (yollar, binalar, hatlar yeni sahibine geçer).
+func _on_captured(city_id: int, _new_owner: int, _old_owner: int) -> void:
+	if not plans.has(city_id):
 		generate(city_id)
 	else:
-		plans.erase(city_id)
-		EconomyManager.invalidate()
+		plans[city_id]["auto"] = false
+		recompute(city_id)
+	EconomyManager.invalidate()
 
 
 func _new_plan() -> Dictionary:
@@ -249,18 +273,65 @@ func find_spot(city_id: int, bid: String) -> Vector2i:
 	var coast: bool = bool(d.get("coast", false))
 	var ctr: Vector2 = Vector2(N / 2, N / 2)
 	var dirty: bool = float(d.get("pollution", 0.0)) > 0.0 or bid == "farm"
+	# Ön hesap: dolu kareler, sokağa bitişiklik, su yakınlığı (düz diziler — hızlı tarama).
+	var blocked: PackedByteArray = PackedByteArray()
+	blocked.resize(N * N)
+	var near: PackedByteArray = PackedByteArray()
+	near.resize(N * N)
+	var lo: Vector2i = Vector2i(N, N)
+	var hi: Vector2i = Vector2i(-1, -1)
+	for t: Vector2i in p["roads"]:
+		blocked[t.y * N + t.x] = 1
+		if int(p["roads"][t]) == 3:
+			continue
+		lo = Vector2i(mini(lo.x, t.x), mini(lo.y, t.y))
+		hi = Vector2i(maxi(hi.x, t.x), maxi(hi.y, t.y))
+		for dd: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n2: Vector2i = t + dd
+			if in_grid(n2):
+				near[n2.y * N + n2.x] = 1
+	for t: Vector2i in p["occ"]:
+		blocked[t.y * N + t.x] = 1
+	var wadj: PackedByteArray = PackedByteArray()
+	wadj.resize(N * N)
+	for t: Vector2i in p["water"]:
+		blocked[t.y * N + t.x] = 1
+		if coast:
+			for dd: Vector2i in [Vector2i(-1, 0), Vector2i(0, -1), Vector2i(-2, 0), Vector2i(0, -2), Vector2i(1, 0), Vector2i(0, 1)]:
+				var n3: Vector2i = t + dd
+				if in_grid(n3):
+					wadj[n3.y * N + n3.x] = 1
+	if hi.x < 0:
+		return Vector2i(-1, -1)
 	var best: Vector2i = Vector2i(-1, -1)
 	var best_score: float = INF
-	for x: int in N - size + 1:
-		for y: int in N - size + 1:
-			var pos: Vector2i = Vector2i(x, y)
-			if _footprint_ok(p, pos, size, coast) != "":
+	for x: int in range(maxi(0, lo.x - size), mini(N - size, hi.x + 1) + 1):
+		for y: int in range(maxi(0, lo.y - size), mini(N - size, hi.y + 1) + 1):
+			var ok: bool = true
+			var road: bool = false
+			var wa: bool = not coast
+			var zs: int = 0
+			for dx: int in size:
+				for dy: int in size:
+					var i: int = (y + dy) * N + x + dx
+					if blocked[i] == 1:
+						ok = false
+						break
+					if near[i] == 1:
+						road = true
+					if wadj[i] == 1:
+						wa = true
+				if not ok:
+					break
+			if not ok or not road or not wa:
 				continue
+			var pos: Vector2i = Vector2i(x, y)
 			var dist: float = (Vector2(pos) + Vector2(size, size) * 0.5).distance_to(ctr)
 			var score: float = (40.0 - dist) if dirty else dist   # kirleten ve tarlalar dışarı
 			for t: Vector2i in footprint(pos, size):
 				if p["zones"].has(t):
-					score += 3.0
+					zs += 1
+			score += 3.0 * zs
 			if score < best_score:
 				best_score = score
 				best = pos
@@ -324,7 +395,7 @@ func build_roads(city_id: int, tiles: Array[Vector2i]) -> String:
 			todo.append(t)
 	if todo.is_empty():
 		return "Yol yapılacak boş kare yok"
-	if not EconomyManager.spend(GameManager.PLAYER_ID, { "gold": ROAD_COST * todo.size() }):
+	if not EconomyManager.spend(owner_of(city_id), { "gold": ROAD_COST * todo.size() }):
 		return "Yetersiz altın (%d gerekli)" % roundi(ROAD_COST * todo.size())
 	for t: Vector2i in todo:
 		_set_road(p, t)
@@ -679,25 +750,30 @@ func housing(city_id: int) -> float:
 
 
 func upkeep(f: int) -> float:
-	if f != GameManager.PLAYER_ID:
-		return 0.0
 	var u: float = 0.0
 	for cid: int in plans:
-		if has_plan(cid):
+		if has_plan(cid) and owner_of(cid) == f:
 			u += float(stats(cid).get("upkeep", 0.0))
 	return u
 
 
-func _on_month(_y: int, _m: int) -> void:
+func _on_month(_y: int, m: int) -> void:
 	for cid: int in plans.keys():
 		if has_plan(cid):
-			_grow(cid)
+			var mine: bool = is_mine(cid)
+			# Oyuncu şehirleri her ay; yapay zekâ şehirleri 2 ayda bir (sırayla) büyür.
+			if mine or (cid + m) % 2 == 0:
+				_grow(cid)
+			# Belediye kararları: yapay zekâ ve otomatik belediyeli oyuncu şehirleri, 3 ayda bir (sırayla).
+			if (not mine or is_auto(cid)) and (cid + m) % 3 == 0:
+				CityAI.manage(cid)
 
 
 ## Talebe göre boş bölgelere bina koy; koşullar uygunsa seviye atlat; kötüyse terk et.
 func _grow(city_id: int) -> void:
 	var p: Dictionary = plans[city_id]
-	recompute(city_id)
+	if p["stats"].is_empty():
+		recompute(city_id)
 	var s: Dictionary = p["stats"]
 	var era: int = TechManager.get_era_index()
 	var changed: bool = false
@@ -748,6 +824,13 @@ func _grow(city_id: int) -> void:
 ## Bölge binalarının araç yolculuklarını yakın yollara dağıtır; yol başına sıkışıklık (yük / kapasite).
 func _traffic(p: Dictionary, s: Dictionary) -> void:
 	var rload: Dictionary = {}
+	var sig: int = p["roads"].hash()
+	var key: int = _plan_key(p)
+	var cache: Dictionary = _bfs_cache.get(key, {})
+	if int(cache.get("sig", -1)) != sig:
+		cache = { "sig": sig, "v": {} }
+		_bfs_cache[key] = cache
+	var vcache: Dictionary = cache["v"]
 	var trips_total: float = 0.0
 	var transit_total: float = 0.0
 	for oid: int in p["objs"]:
@@ -780,27 +863,12 @@ func _traffic(p: Dictionary, s: Dictionary) -> void:
 				start.append(o["pos"] + d)
 		if start.is_empty():
 			continue
-		var seen: Dictionary = {}
-		var frontier: Array[Vector2i] = start
-		var w: float = 1.0
-		var visits: Array = []
-		for depth: int in 6:
-			var nxt: Array[Vector2i] = []
-			for t: Vector2i in frontier:
-				if seen.has(t):
-					continue
-				seen[t] = true
-				visits.append([t, w * (3.0 if int(p["roads"][t]) == 3 else 1.0)])   # otoyol uzun yolculukları çeker
-				for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-					if p["roads"].has(t + d) and not seen.has(t + d):
-						nxt.append(t + d)
-			frontier = nxt
-			w *= 0.7
-		var wsum: float = 0.0
+		var visits: Array = vcache.get(o["pos"], [])
+		if visits.is_empty():
+			visits = _spread(p, start)
+			vcache[o["pos"]] = visits
 		for v: Array in visits:
-			wsum += v[1]
-		for v: Array in visits:
-			rload[v[0]] = float(rload.get(v[0], 0.0)) + cars * 5.0 * v[1] / wsum
+			rload[v[0]] = float(rload.get(v[0], 0.0)) + cars * v[1]
 	var cong: Dictionary = {}
 	var csum: float = 0.0
 	var lsum: float = 0.0
@@ -833,9 +901,42 @@ func _traffic(p: Dictionary, s: Dictionary) -> void:
 		o["cong"] = m
 
 
+## Bir binanın yolculuklarının yollara dağılımı: BFS (derinlik 6, her adımda ×0.7), toplamı 5'e normalize.
+func _spread(p: Dictionary, start: Array[Vector2i]) -> Array:
+	var seen: Dictionary = {}
+	var frontier: Array[Vector2i] = start
+	var w: float = 1.0
+	var visits: Array = []
+	for depth: int in 6:
+		var nxt: Array[Vector2i] = []
+		for t: Vector2i in frontier:
+			if seen.has(t):
+				continue
+			seen[t] = true
+			visits.append([t, w * (3.0 if int(p["roads"][t]) == 3 else 1.0)])   # otoyol uzun yolculukları çeker
+			for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				if p["roads"].has(t + d) and not seen.has(t + d):
+					nxt.append(t + d)
+		frontier = nxt
+		w *= 0.7
+	var wsum: float = 0.0
+	for v: Array in visits:
+		wsum += v[1]
+	for v: Array in visits:
+		v[1] = 5.0 * v[1] / wsum
+	return visits
+
+
+func _plan_key(p: Dictionary) -> int:
+	for cid: int in plans:
+		if is_same(plans[cid], p):
+			return cid
+	return -1
+
+
 ## Bulvara çevir: sokakları geniş yola yükseltir (kare başı 6 altın).
 func upgrade_roads(city_id: int, tiles: Array[Vector2i]) -> String:
-	if not TechManager.has(GameManager.PLAYER_ID, AVENUE_TECH):
+	if not TechManager.has(owner_of(city_id), AVENUE_TECH):
 		return "Teknoloji: İçten Yanmalı Motor gerekli"
 	var p: Dictionary = plans[city_id]
 	var todo: Array[Vector2i] = []
@@ -844,7 +945,7 @@ func upgrade_roads(city_id: int, tiles: Array[Vector2i]) -> String:
 			todo.append(t)
 	if todo.is_empty():
 		return "Yükseltilecek sokak yok (önce yol çiz)"
-	if not EconomyManager.spend(GameManager.PLAYER_ID, { "gold": AVENUE_COST * todo.size() }):
+	if not EconomyManager.spend(owner_of(city_id), { "gold": AVENUE_COST * todo.size() }):
 		return "Yetersiz altın (%d gerekli)" % roundi(AVENUE_COST * todo.size())
 	for t: Vector2i in todo:
 		p["roads"][t] = 2
@@ -854,7 +955,7 @@ func upgrade_roads(city_id: int, tiles: Array[Vector2i]) -> String:
 
 ## Otoyol: boş karelere ya da mevcut yollara yapılır (kare başı 16 altın, Lojistik).
 func build_highway(city_id: int, tiles: Array[Vector2i]) -> String:
-	if not TechManager.has(GameManager.PLAYER_ID, HIGHWAY_TECH):
+	if not TechManager.has(owner_of(city_id), HIGHWAY_TECH):
 		return "Teknoloji: Lojistik gerekli"
 	var p: Dictionary = plans[city_id]
 	var todo: Array[Vector2i] = []
@@ -863,7 +964,7 @@ func build_highway(city_id: int, tiles: Array[Vector2i]) -> String:
 			todo.append(t)
 	if todo.is_empty():
 		return "Otoyol yapılacak uygun kare yok"
-	if not EconomyManager.spend(GameManager.PLAYER_ID, { "gold": HIGHWAY_COST * todo.size() }):
+	if not EconomyManager.spend(owner_of(city_id), { "gold": HIGHWAY_COST * todo.size() }):
 		return "Yetersiz altın (%d gerekli)" % roundi(HIGHWAY_COST * todo.size())
 	for t: Vector2i in todo:
 		p["roads"][t] = 3

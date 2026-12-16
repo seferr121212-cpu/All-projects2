@@ -54,7 +54,12 @@ func _build(f: int) -> void:
 	var ideo: String = DiplomacyManager.get_ideology(f)
 	for id: int in EconomyManager.cities_of(f):
 		var c: Dictionary = EconomyManager.cities[id]
-		if not c["queue"].is_empty():
+		# Belediyenin (CityAI) kamu binaları kuyruğu tıkamasın: yalnız üretim binası bekliyorsa atla.
+		var busy: bool = false
+		for q: Dictionary in c["queue"]:
+			if not GameManager.buildings[q["building"]].get("civic", false):
+				busy = true
+		if busy or c["queue"].size() >= 4:
 			continue
 		var rates: Dictionary = EconomyManager.get_city_rates(id)
 		var best: String = ""

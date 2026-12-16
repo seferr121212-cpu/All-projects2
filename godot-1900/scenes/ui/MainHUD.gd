@@ -213,7 +213,7 @@ var _city_view: CityView
 var _dock: Control
 
 
-## Şehir planlama ekranını aç (yalnız oyuncunun planlı şehirleri).
+## Şehir planlama ekranını aç (yabancı şehirler yalnız incelenir).
 func open_city_view(cid: int) -> void:
 	if not CityPlanner.has_plan(cid):
 		return
@@ -446,9 +446,11 @@ func _rebuild_city_panel() -> void:
 			UIKit.stat(sg, "", "KONUT", "%sK" % UIKit.fmt(st["housing"] / 1000.0), UIKit.BAD if c["pop"] > st["housing"] * 0.98 else Color.WHITE)
 			UIKit.stat(sg, "", "ELEKTRİK", "%d%%" % roundi(st["power_ok"] * 100.0), UIKit.GOOD if st["power_ok"] >= 1.0 else UIKit.BAD)
 			UIKit.stat(sg, "", "MUTLULUK", "%d%%" % roundi(st["happiness"] * 100.0), UIKit.GOOD if st["happiness"] >= 0.45 else UIKit.WARN)
-		var pb: Button = UIKit.button(pc, "🏙  Şehri Planla", func() -> String:
+		var own_city: bool = CityPlanner.is_mine(id)
+		var pb: Button = UIKit.button(pc, "🏙  Şehri Planla" if own_city else "🔍  Şehri İncele", func() -> String:
 			open_city_view(id)
-			return "", "Yollar, bölgeler, hizmet ve altyapı binaları (şehre çift tıkla)")
+			return "", ("Yollar, bölgeler, hizmet ve altyapı binaları (şehre çift tıkla)" if own_city
+				else "Yapay zekâ belediyesinin kurduğu şehri gör (yalnız inceleme, şehre çift tıkla)"))
 		pb.custom_minimum_size = Vector2(0, 36)
 	# Sekmeler
 	var tabs: Array = ["İnşa", "Ordu"]

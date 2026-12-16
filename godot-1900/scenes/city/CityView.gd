@@ -60,6 +60,11 @@ var _tiles: Array = []
 var _timer: float = 0.0
 var _selected_oid: int = 0
 var _sel_card: PanelContainer
+var _readonly: bool = false          # yabancı şehir: yalnız inceleme
+var _seg: Control
+var _drop_btn: Button
+var _auto_btn: Button
+var _ro_label: Label
 var _tex_cache: Dictionary = {}
 var _anim: Node2D
 var _fx: Node2D
@@ -141,8 +146,11 @@ func _ready() -> void:
 			_fx.queue_redraw()
 			_refresh_stats())
 	MilitaryManager.city_captured.connect(func(cid: int, _n: int, _o: int) -> void:
-		if cid == city_id and not CityPlanner.has_plan(cid):
-			close())
+		if cid == city_id and visible:
+			if CityPlanner.has_plan(cid):
+				open(cid)   # sahiplik değişti: düzenleme/inceleme kipini yenile
+			else:
+				close())
 
 
 func open(cid: int) -> void:
@@ -161,8 +169,23 @@ func open(cid: int) -> void:
 	_road_sig = ""
 	_redraw_roads_if_changed()
 	_fx.queue_redraw()
+	_readonly = not CityPlanner.is_mine(cid)
+	_seg.visible = not _readonly
+	_items.visible = not _readonly
+	_drop_btn.visible = not _readonly
+	_auto_btn.visible = not _readonly
+	_ro_label.visible = _readonly
+	_ro_label.text = "🔍 Yabancı şehir • sahibi: %s — yalnız inceleme, yapay zekâ belediyesi yönetiyor" % DiplomacyManager.get_faction_name(CityPlanner.owner_of(cid))
+	_update_auto_btn()
 	_refresh_stats()
 	_show_category(_cat)
+	_show_lines()
+
+
+func _update_auto_btn() -> void:
+	var on: bool = CityPlanner.is_auto(city_id)
+	_auto_btn.set_pressed_no_signal(on)
+	_auto_btn.text = "🤖 Otomatik belediye: %s" % ("AÇIK" if on else "kapalı")
 
 
 func close() -> void:
@@ -702,7 +725,18 @@ func _build_hud() -> void:
 	_tool_box.add_child(top)
 	var seg: HBoxContainer = UIKit.segmented(top, cats, 0, func(i: int) -> void: _show_category(i))
 	seg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UIKit.button(top, "✕ Aracı bırak", func() -> String:
+	_seg = seg
+	_ro_label = UIKit.label(top, "", 15, UITheme.GOLD)
+	_ro_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_auto_btn = UIKit.button(top, "🤖 Otomatik belediye", func() -> String:
+		CityPlanner.set_auto(city_id, not CityPlanner.is_auto(city_id))
+		_update_auto_btn()
+		if CityPlanner.is_auto(city_id):
+			CityAI.manage(city_id)
+		_show_lines()
+		return "", "Açıkken bu şehri yapay zekâ belediyesi yönetir: elektrik/su, bölgeleme, yol, hizmet, trafik, toplu taşıma ve otopark kararlarını kendisi verir (kaynaklarından harcar). İstediğin zaman kapatıp elle devam edebilirsin.")
+	_auto_btn.toggle_mode = true
+	_drop_btn = UIKit.button(top, "✕ Aracı bırak", func() -> String:
 		_set_tool("")
 		return "", "Sağ tık veya Esc")
 	UIKit.button(top, "← Dünya haritası", func() -> String:
@@ -827,6 +861,8 @@ func _tool_tile(key: String) -> void:
 
 
 func _set_tool(t: String) -> void:
+	if _readonly:
+		t = ""
 	tool = t
 	_line_draft.clear()
 	if t.begins_with("line:") or (t == "" and _selected_oid == 0):
@@ -906,6 +942,8 @@ func _refresh_stats() -> void:
 			UIKit.GOOD if v >= 0.7 else (UIKit.WARN if v >= 0.3 else UIKit.BAD), "Konutların bu hizmetle kapsanan oranı")
 	if _selected_oid != 0:
 		_show_selected()
+	elif tool == "":
+		_show_lines()
 
 
 func _show_selected() -> void:
@@ -1193,6 +1231,8 @@ func _line_row(i: int, ln: Dictionary) -> void:
 	UIKit.label(v, "%s  •  %d durak" % [ln["name"], (ln["stops"] as Array).size()], 13, col)
 	var prob: String = CityPlanner.line_problem(city_id, ln)
 	UIKit.label(v, "Çalışıyor" if prob == "" else prob, 11, UIKit.GOOD if prob == "" else UIKit.BAD)
+	if _readonly:
+		return
 	UIKit.button(h, "Sil", func() -> String:
 		CityPlanner.remove_line(city_id, i)
 		_show_lines()
@@ -1204,14 +1244,22 @@ func _show_lines() -> void:
 	if p.is_empty() or _info_box == null:
 		return
 	var lines: Array = p.get("lines", [])
-	if lines.is_empty() and not tool.begins_with("line:"):
+	var log: Array = p.get("ai_log", [])
+	var show_log: bool = not log.is_empty() and (_readonly or CityPlanner.is_auto(city_id))
+	if lines.is_empty() and not tool.begins_with("line:") and not show_log:
 		_sel_card.visible = false
 		return
 	UIKit.clear(_info_box)
 	_sel_card.visible = true
-	UIKit.label(_info_box, "TOPLU TAŞIMA HATLARI", 12, UIKit.DIM)
+	if not lines.is_empty() or tool.begins_with("line:"):
+		UIKit.label(_info_box, "TOPLU TAŞIMA HATLARI", 12, UIKit.DIM)
 	for i: int in lines.size():
 		_line_row(i, lines[i])
+	if show_log:
+		UIKit.label(_info_box, "🤖 BELEDİYE KARARLARI", 12, UIKit.DIM)
+		for k: int in range(log.size() - 1, maxi(-1, log.size() - 7), -1):
+			var l: Label = UIKit.label(_info_box, "• " + String(log[k]), 12, Color(0.85, 0.88, 0.92))
+			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if tool.begins_with("line:"):
 		UIKit.hint(_info_box, "Durakları sırayla tıkla (son durağa tekrar tıklamak geri alır). Sağ tık veya Enter: hattı tamamla. Esc: seçimi temizle.")
 		if _line_draft.size() >= 2:

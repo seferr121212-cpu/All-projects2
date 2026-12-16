@@ -65,7 +65,7 @@ Kendi şehirlerinin her biri 48×48 karelik bir plan ızgarasıdır. Şehir pane
 - **Altyapı**: kömür santrali (kirletir), su kulesi, nükleer santral, güneş çiftliği, liman (kıyıda). Elektrik veya su açığı mutluluğu ve istikrarı düşürür, binaları geriletir.
 - **Üretim**: çiftlik, fabrika, banka, araştırma binaları da plana yerleştirilir ve ekonomideki normal etkilerini verir.
 - Konut kapasitesi nüfus tavanıdır; ticaret altın, sanayi bölgesi sanayi üretir. Hizmet bakımı bütçede "Şehir hizmetleri" kalemidir.
-- Bilgi katmanları: arazi değeri, kirlilik ve her hizmetin kapsaması. Ele geçirilen şehirler otomatik bir planla gelir.
+- Bilgi katmanları: arazi değeri, kirlilik ve her hizmetin kapsaması. Ele geçirilen şehirler mevcut planlarıyla gelir.
 
 ### Ulaşım ve toplu taşıma
 - **Trafik**: her bölge binası yolculuk üretir; yolculuklar yakın yollara dağılır ve her yol karesinin yükü kapasitesiyle karşılaştırılır. Sıkışık yollar arazi değerini, ticaret/sanayi verimini ve istikrarı düşürür. Yollarda trafik yoğunluğuna göre hareket eden arabalar (1900'de at arabaları da) görünür.
@@ -80,6 +80,20 @@ Kendi şehirlerinin her biri 48×48 karelik bir plan ızgarasıdır. Şehir pane
 - **Otopark / Katlı otopark** (motorlu çağ): otoparksız ticaret binaları arazi değeri kaybeder ve park yeri arayan araçlar trafiği %30 artırır. Kapsama "Otopark" katmanında ve istatistik kartında görünür.
 - Yol, bulvar ve otoyol "Yollar & Bölgeler" sekmesinde; ulaşım binaları ve otoparklar "Ulaşım" sekmesinde, hat araçları "Hatlar" sekmesinde. "Gürültü" katmanı otoyol gürültüsünü gösterir.
 - Bilgi katmanları: **Trafik** (yeşil → kırmızı) ve **Toplu taşıma** (durak kapsaması, yolculukların taşınma payı).
+
+### Yapay zekâ belediyesi (`scripts/CityAI.gd`)
+- **Her şehrin** bir planı var. Yapay zekâ devletlerinin şehirlerini, oyuncunun kullandığı araçlarla ve aynı kurallarla bir belediye yönetir. Kararlar şehirler arasında sırayla, 3 ayda bir verilir.
+- Öncelik sırası:
+  1. Elektrik ve su açığını kapatma (kömür, güneş veya nükleer santral; su kulesi).
+  2. Talep olan bölgeyi açma: konut merkeze ve sanayiden uzağa, sanayi kendi tarafına. Yer kalmadıysa ızgarayı en boş yöne bir blok genişletme.
+  3. En zayıf hizmeti kapatma: bina, kapsamadığı en çok konutu görecek yere kurulur.
+  4. Trafik: sıkışık sokakları bulvara çevirme. Büyük şehirde harita kenarına otoyol.
+  5. Toplu taşıma: depo, yoğun bölgelere duraklar, sonra hat (Seri Üretim çağından sonra büyük şehirde metro).
+  6. Otopark ve büyük, zengin şehirlerde havalimanı.
+- Yapay zekâ her inşaatta kaynağın bir kısmını orduya ve araştırmaya yedek bırakır.
+- **Yabancı şehirleri incele**: dünya haritasında şehre çift tıkla ya da şehir panelinde "🔍 Şehri İncele". Plan salt okunur açılır ve sağdaki kartta belediyenin son kararları görünür.
+- **Otomatik belediye**: oyuncu şehrinde araç çubuğundaki "🤖 Otomatik belediye" düğmesi aynı yapay zekâyı senin şehrine bağlar. İstediğin an kapatıp elle devam edebilirsin.
+- **Fetih**: fethedilen şehrin planı (yollar, binalar, hatlar) korunur ve yeni sahibine geçer.
 
 ## Ses ve içerik
 - `autoloads/AudioManager.gd`: ses dosyası kullanmadan kodla üretilen efektler ve çağa göre değişen döngüsel müzik. **M** tuşu sesi kapatır/açar.
