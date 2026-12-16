@@ -24,11 +24,12 @@ TEX = os.path.join(ROOT, "assets", "textures")
 OUT = os.path.join(ROOT, "assets", "map")
 os.makedirs(OUT, exist_ok=True)
 
-WORLD = (4000.0, 2400.0)
-CITIES = [(520, 520), (1560, 400), (2700, 470), (3560, 700), (440, 1520),
-          (1500, 1300), (2560, 1380), (3560, 1760), (1100, 2060), (2420, 2140)]
-CORE = (-700.0, -500.0, 5400.0, 3400.0)     # x, y, w, h (dünya px)
-BG = (-2300.0, -1400.0, 8600.0, 5200.0)
+WORLD = (8000.0, 4800.0)
+CITIES = [(900, 800), (3100, 700), (5300, 850), (7100, 1100), (800, 2700),
+          (2900, 2500), (5100, 2600), (7200, 3100), (2000, 4100), (4600, 4100)]
+CORE = (-700.0, -500.0, 9400.0, 5800.0)     # x, y, w, h (dünya px)
+BG = (-3000.0, -1700.0, 14000.0, 8200.0)
+TILES = (2, 2)                              # çekirdek harita parçaları (sütun, satır)
 WATER_Z = -0.22                             # şehir platoları z = 0
 
 rng = np.random.default_rng(1900)
@@ -117,13 +118,15 @@ def meander(points, seed):
 
 
 RIVERS = [
-    meander([(2050, 900), (1980, 1250), (2030, 1700), (1880, 2200), (1800, 2700)], 1),
-    meander([(3050, 1150), (3250, 1100), (3420, 1250), (3900, 1250), (4400, 1180)], 2),
-    meander([(980, 900), (900, 1150), (760, 1250), (300, 1150), (-300, 1050)], 3),
+    meander([(4100, 1800), (3960, 2500), (4060, 3400), (3760, 4400), (3600, 5400)], 1),
+    meander([(6100, 2300), (6500, 2200), (6840, 2500), (7800, 2500), (8800, 2360)], 2),
+    meander([(1960, 1800), (1800, 2300), (1520, 1900), (600, 1800), (-600, 1700)], 3),
+    meander([(2300, 3200), (2700, 3500), (3000, 4300), (3100, 5400)], 4),
+    meander([(6000, 1500), (6300, 900), (6200, 300), (6400, -600)], 5),
 ]
 
 
-def heights(wx, wy):
+def heights(wx, wy, rivers=True):
     nx, ny = wx / 900.0, wy / 900.0
     # Kıta maskesi: dünya dikdörtgeni içinde kara, düzensiz kıyılar
     dx = np.maximum(np.maximum(-wx, wx - WORLD[0]), 0) / 420.0
@@ -147,7 +150,7 @@ def heights(wx, wy):
         ring = smooth(700.0, 400.0, d) * (1 - k)
         h = h * (1 - ring * 0.6) + 0.08 * ring * 0.6
     # Nehirler (şehir platolarından sonra: yatakları her zaman su seviyesinin altında kalsın)
-    for path in RIVERS:
+    for path in (RIVERS if rivers else []):
         d = np.full_like(wx, 1e9)
         for (ax, ay), (bx, by) in zip(path[:-1], path[1:]):
             d = np.minimum(d, seg_dist(wx, wy, ax, ay, bx, by))
@@ -162,13 +165,171 @@ def moisture(wx, wy):
     return fbm(wx / 1100.0 + 31.0, wy / 1100.0 - 12.0, 4)
 
 
+# --- İller (eyaletler) -----------------------------------------------------------------
+def make_provinces():
+    """Karayı ~90 ile böler; sınır çokgenleri, komşuluklar, arazi türü ve ilk sahip başkenti üretir."""
+    from scipy import ndimage
+    from skimage import measure
+    CELL = 8.0
+    X0, Y0 = -400.0, -400.0
+    gw, gh = int((WORLD[0] + 800) / CELL), int((WORLD[1] + 800) / CELL)
+    xs = X0 + (np.arange(gw) + 0.5) * CELL
+    ys = Y0 + (np.arange(gh) + 0.5) * CELL
+    GX, GY = np.meshgrid(xs, ys)
+    Hn = heights(GX, GY, rivers=False)
+    Hr = heights(GX, GY, rivers=True)
+    land = Hn > WATER_Z + 0.01
+    lab_cc, ncc = ndimage.label(land)
+    sizes = ndimage.sum(land, lab_cc, range(1, ncc + 1))
+    keep = np.isin(lab_cc, 1 + np.where(sizes > 400)[0])       # küçük adacıkları at
+    land &= keep
+    # Tohumlar: başkentler + kara üzerinde Poisson örnekleme
+    r = np.random.default_rng(77)
+    seeds = [tuple(c) for c in CITIES]
+    cand = np.stack([GX[land], GY[land]], 1)
+    r.shuffle(cand)
+    min_d = 560.0
+    for p in cand[:60000]:
+        if all((p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 > min_d * min_d for q in seeds):
+            seeds.append((float(p[0]), float(p[1])))
+    seeds = np.array(seeds)
+    # Doğal görünen sınırlar için koordinatları gürültüyle bük
+    WX_ = GX + fbm(GX / 700.0 + 9.1, GY / 700.0, 4) * 260.0
+    WY_ = GY + fbm(GX / 700.0, GY / 700.0 - 4.4, 4) * 260.0
+    lab = np.full(GX.shape, -1, np.int32)
+    best = np.full(GX.shape, np.inf)
+    for i, (sx, sy) in enumerate(seeds):
+        d = (WX_ - sx) ** 2 + (WY_ - sy) ** 2
+        m = d < best
+        best[m] = d[m]
+        lab[m] = i
+    lab[~land] = -1
+    # Bağlantısız parçaları komşu ile birleştir (her il tek parça)
+    for i in range(len(seeds)):
+        comp, n = ndimage.label(lab == i)
+        if n > 1:
+            sz = ndimage.sum(np.ones_like(comp), comp, range(1, n + 1))
+            main = 1 + int(np.argmax(sz))
+            for k in range(1, n + 1):
+                if k == main:
+                    continue
+                part = comp == k
+                ring = ndimage.binary_dilation(part) & ~part & (lab >= 0) & (lab != i)
+                vals = lab[ring]
+                lab[part] = np.bincount(vals).argmax() if len(vals) else -1
+    ids = sorted(set(np.unique(lab)) - {-1})
+    remap = {old: new for new, old in enumerate(ids)}
+    lab2 = np.full_like(lab, -1)
+    for old, new in remap.items():
+        lab2[lab == old] = new
+    lab = lab2
+    P = len(ids)
+    # Komşuluk
+    nb = [set() for _ in range(P)]
+    for a_, b_ in ((lab[:, :-1], lab[:, 1:]), (lab[:-1, :], lab[1:, :])):
+        m = (a_ != b_) & (a_ >= 0) & (b_ >= 0)
+        for u, v in set(zip(a_[m].tolist(), b_[m].tolist())):
+            nb[u].add(v)
+            nb[v].add(u)
+    # Merkezler, arazi
+    rd = np.full(GX.shape, 1e9)
+    for path in RIVERS:
+        for (ax, ay), (bx, by) in zip(path[:-1], path[1:]):
+            rd = np.minimum(rd, seg_dist(GX, GY, ax, ay, bx, by))
+    Mo = moisture(GX, GY)
+    provs = []
+    for i in range(P):
+        m = lab == i
+        cy_i, cx_i = ndimage.center_of_mass(m)
+        # merkez il içinde kalsın: en yakın il hücresi
+        yy, xx = np.nonzero(m)
+        k = np.argmin((yy - cy_i) ** 2 + (xx - cx_i) ** 2)
+        cxw, cyw = float(xs[xx[k]]), float(ys[yy[k]])
+        mount = float(np.mean(Hn[m] > 1.1))
+        forest_ = float(np.mean((Mo[m] > 0.06) & (Hn[m] < 1.6)))
+        river = bool(np.any(rd[m] < 40))
+        coast = bool(np.any(ndimage.binary_dilation(m, iterations=2) & ~land))
+        terrain = "mountain" if mount > 0.3 else ("forest" if forest_ > 0.4 else ("river" if river else "plain"))
+        # Sınır çokgeni
+        pad = np.pad(m, 1).astype(float)
+        cs = measure.find_contours(pad, 0.5)
+        c = max(cs, key=len)
+        c = measure.approximate_polygon(c, tolerance=0.7)
+        for _ in range(2):   # Chaikin yumuşatma
+            q = np.roll(c, -1, 0)
+            c = np.stack([0.75 * c + 0.25 * q, 0.25 * c + 0.75 * q], 1).reshape(-1, 2)
+        pts = np.stack([X0 + (c[:, 1] - 1 + 0.5) * CELL, Y0 + (c[:, 0] - 1 + 0.5) * CELL], 1)
+        # her noktanın dışındaki komşu il (-1 = deniz/göl)
+        q = np.roll(pts, -1, 0) - np.roll(pts, 1, 0)
+        nrm = np.stack([q[:, 1], -q[:, 0]], 1)
+        nrm /= np.maximum(np.linalg.norm(nrm, axis=1, keepdims=True), 1e-6)
+        area_sign = np.sign(np.sum(pts[:, 0] * np.roll(pts[:, 1], -1) - np.roll(pts[:, 0], -1) * pts[:, 1]))
+        nrm *= area_sign if area_sign != 0 else 1
+        outs = []
+        for sgn in (1.0, -1.0):
+            o = pts + nrm * sgn * 1.6 * CELL
+            gi = np.clip(((o[:, 0] - X0) / CELL).astype(int), 0, gw - 1)
+            gj = np.clip(((o[:, 1] - Y0) / CELL).astype(int), 0, gh - 1)
+            outs.append(lab[gj, gi])
+        # hangi yön dışarı: kendi ilini daha az gören
+        out_lab = outs[0] if np.mean(outs[0] == i) < np.mean(outs[1] == i) else outs[1]
+        out_lab = np.where(out_lab == i, -2, out_lab)        # belirsiz
+        provs.append({"id": i, "center": [round(cxw), round(cyw)], "nb": sorted(nb[i]), "terrain": terrain,
+                      "coast": coast, "area": int(m.sum()), "poly": np.round(pts).astype(int).ravel().tolist(),
+                      "edge": out_lab.astype(int).tolist()})
+    # Başlangıç sahipleri: başkentlerden il grafı üzerinde çok kaynaklı Dijkstra
+    import heapq
+    owner = [-1] * P
+    dist = [1e18] * P
+    heap = []
+    for ci, (cx, cy) in enumerate(CITIES):
+        gi, gj = int((cx - X0) / CELL), int((cy - Y0) / CELL)
+        pid = int(lab[gj, gi])
+        provs[pid]["capital"] = ci
+        dist[pid] = 0.0
+        owner[pid] = ci
+        heapq.heappush(heap, (0.0, pid, ci))
+    while heap:
+        d, u, ci = heapq.heappop(heap)
+        if d > dist[u]:
+            continue
+        for v in nb[u]:
+            nd = d + math.dist(provs[u]["center"], provs[v]["center"])
+            if nd < dist[v]:
+                dist[v] = nd
+                owner[v] = ci
+                heapq.heappush(heap, (nd, v, ci))
+    for i in range(P):
+        if owner[i] < 0:   # bağlantısız ada: en yakın başkent
+            owner[i] = int(np.argmin([math.dist(provs[i]["center"], c) for c in CITIES]))
+        provs[i]["city"] = owner[i]
+    # Oyun içi hızlı arama için il haritası (1 piksel = CELL dünya birimi, 255 = su)
+    img = np.where(lab < 0, 255, lab).astype(np.uint8)
+    try:
+        from PIL import Image
+        Image.fromarray(img).save(os.path.join(OUT, "provinces.png"))
+    except ImportError:
+        import imageio
+        imageio.imwrite(os.path.join(OUT, "provinces.png"), img)
+    print("provinces:", P)
+    return {"cities": CITIES, "world": list(WORLD), "provinces": provs,
+            "grid": {"file": "provinces.png", "origin": [X0, Y0], "cell": CELL}}
+
+
+MAP_META = make_provinces()
+if os.environ.get("ONLY_PROVINCES"):
+    with open(os.path.join(ROOT, "data", "map.json"), "w") as f:
+        json.dump(MAP_META, f, separators=(",", ":"))
+    sys.exit(0)
+
+
 # --- Sahne ----------------------------------------------------------------------
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 
 # Düz harita ızgarası
-FX0, FX1, FY0, FY1 = -2600.0, 7000.0, -4600.0, 5000.0
-N = int(1400 * min(1.0, max(0.25, RES)))
+FX0, FX1, FY0, FY1 = -3300.0, 12100.0, -7300.0, 8100.0
+N = int(1800 * min(1.0, max(0.25, RES)))
 fx = np.linspace(FX0, FX1, N)
 fy = np.linspace(FY0, FY1, N)
 FX, FY = np.meshgrid(fx, fy, indexing="xy")
@@ -417,7 +578,7 @@ nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
 me.materials.append(mat)
 
 # --- Su ---------------------------------------------------------------------------
-NW = 1100
+NW = int(1700 * min(1.0, max(0.3, RES)))
 wfx = np.linspace(FX0, FX1, NW)
 wfy = np.linspace(FY0, FY1, NW)
 WFX, WFY = np.meshgrid(wfx, wfy, indexing="xy")
@@ -598,8 +759,8 @@ lc.exclude = True   # kaynak nesneler render'a girmez; yalnızca örnekleri gör
 
 # Ağaç noktaları (dünya koordinatında jitter'lı ızgara)
 step = 15.0 / max(0.5, min(1.0, RES))
-gxs = np.arange(-1500, 5500, step)
-gys = np.arange(-900, 3300, step * 0.75)
+gxs = np.arange(-1500, 9500, step)
+gys = np.arange(-900, 5700, step * 0.75)
 TX, TY = np.meshgrid(gxs, gys)
 TX = TX + rng.uniform(-step * 0.5, step * 0.5, TX.shape)
 TY = TY + rng.uniform(-step * 0.4, step * 0.4, TY.shape)
@@ -737,13 +898,23 @@ def render(rect, px_per_unit, path):
 
 
 core_px = 1.0 * RES
-render(CORE, core_px, os.path.join(OUT, "world_core.jpg"))
+cx_, cy_, cw_, ch_ = CORE
+tiles_meta = []
+for ty in range(TILES[1]):
+    for tx in range(TILES[0]):
+        rect = (cx_ + cw_ / TILES[0] * tx, cy_ + ch_ / TILES[1] * ty, cw_ / TILES[0], ch_ / TILES[1])
+        name = "world_%d_%d.jpg" % (tx, ty)
+        if not os.environ.get("ONLY_BG"):
+            render(rect, core_px, os.path.join(OUT, name))
+        tiles_meta.append({"file": name, "rect": list(rect)})
 pts.hide_render = True  # Geniş arka plan için ağaçlara gerek yok (çok küçük kalıyor)
 scene.cycles.samples = max(8, SAMPLES // 2)
 if os.environ.get("CROP"):
     sys.exit(0)
 render(BG, 0.3 * min(1.0, RES * 2), os.path.join(OUT, "world_bg.jpg"))
 
+MAP_META["tiles"] = tiles_meta
+MAP_META["bg"] = BG
 with open(os.path.join(ROOT, "data", "map.json"), "w") as f:
-    json.dump({"cities": CITIES, "core": CORE, "bg": BG}, f, indent=1)
+    json.dump(MAP_META, f, separators=(",", ":"))
 print("MAP DONE")

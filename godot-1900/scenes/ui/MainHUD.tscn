@@ -90,12 +90,14 @@ text = "4x"
 [node name="TechButton" type="Button" parent="TopBar/Margin/Row"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Teknoloji [T]"
+text = "Teknoloji"
+tooltip_text = "Teknoloji ağacı [T]"
 
 [node name="DiplomacyButton" type="Button" parent="TopBar/Margin/Row"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Diplomasi [F]"
+text = "Diplomasi"
+tooltip_text = "Diplomasi [F]"
 
 [node name="CityPanel" type="PanelContainer" parent="."]
 unique_name_in_owner = true

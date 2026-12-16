@@ -5,7 +5,7 @@ signal army_spawned(army_id: int)
 signal army_removed(army_id: int)
 signal city_captured(city_id: int, new_owner: int, old_owner: int)
 
-const BASE_SPEED: float = 140.0          # piksel / ay (hız çarpanı 1.0 birim için)
+const BASE_SPEED: float = 230.0          # piksel / ay (hız çarpanı 1.0 birim için)
 const FORT_BASE: float = 15.0
 const FORT_PER_BARRACKS: float = 8.0
 const DEFENDER_BONUS: float = 1.25
@@ -67,7 +67,7 @@ func faction_power(f: int) -> float:
 	for a: Dictionary in armies.values():
 		if a["owner"] == f:
 			p += power_attack(a["units"], f)
-	return p
+	return p + BorderManager.front_power(f)
 
 
 func garrison_text(units: Dictionary) -> String:
@@ -204,7 +204,15 @@ func _process(delta: float) -> void:
 			continue
 		var a: Dictionary = armies[id]
 		var target_pos: Vector2 = EconomyManager.cities[a["to"]]["pos"]
-		var step: float = a["speed"] * dt
+		# İl değişimi: sınır geçişi → erken uyarı, mayın, sınır muharebesi.
+		var pid: int = BorderManager.province_at(a["pos"])
+		if pid != int(a.get("prov", -2)):
+			a["prov"] = pid
+			BorderManager.on_army_enter(a, pid)
+			if not armies.has(id):
+				continue
+			target_pos = EconomyManager.cities[a["to"]]["pos"]
+		var step: float = a["speed"] * dt * BorderManager.army_speed_mult(a)
 		var dist: float = a["pos"].distance_to(target_pos)
 		if dist <= step:
 			a["pos"] = target_pos

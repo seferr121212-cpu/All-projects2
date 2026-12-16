@@ -3,12 +3,14 @@ extends Node2D
 
 signal city_selected(city: City)
 signal selection_cleared
+signal province_selected(pid: int)
 
 const CITY_SCENE: PackedScene = preload("res://scenes/entities/City.tscn")
 const ARMY_SCENE: PackedScene = preload("res://scenes/entities/Army.tscn")
+const BORDER_OVERLAY: GDScript = preload("res://scenes/main/BorderOverlay.gd")
 const CITY_COUNT: int = 10
 const ERA_TINTS: Array[Color] = [Color(1.0, 0.93, 0.80), Color(0.96, 0.95, 0.92), Color(0.93, 0.96, 1.0), Color(1.0, 1.0, 1.0)]
-const MAP_SIZE: Vector2 = Vector2(4000, 2400)
+const MAP_SIZE: Vector2 = Vector2(8000, 4800)
 const MAP_MARGIN: float = 300.0
 const MIN_CITY_DISTANCE: float = 650.0
 const CITY_NAMES: Array[String] = [
@@ -31,6 +33,8 @@ const CITY_COLORS: Array[Color] = [
 var cities: Array[City] = []
 var _army_nodes: Dictionary = {}
 var selected_city: City = null
+var selected_province: int = -1
+var _overlay: Node2D
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
@@ -89,6 +93,12 @@ func _unhandled_input(event: InputEvent) -> void:
 				_select_city(city)
 				return
 		_clear_selection()
+		var pid: int = BorderManager.province_at(world_pos) if BorderManager.active else -1
+		if pid >= 0:
+			selected_province = pid
+			if _overlay:
+				_overlay.set("selected", pid)
+			province_selected.emit(pid)
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
 		_order_army(event.shift_pressed)
 	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
@@ -109,6 +119,10 @@ func _order_army(half: bool) -> void:
 
 
 func _select_city(city: City) -> void:
+	if selected_province >= 0:
+		selected_province = -1
+		if _overlay:
+			_overlay.set("selected", -1)
 	if selected_city and selected_city != city:
 		selected_city.set_selected(false)
 	selected_city = city
@@ -117,6 +131,11 @@ func _select_city(city: City) -> void:
 
 
 func _clear_selection() -> void:
+	if selected_province >= 0:
+		selected_province = -1
+		if _overlay:
+			_overlay.set("selected", -1)
+		selection_cleared.emit()
 	if selected_city:
 		selected_city.set_selected(false)
 		selected_city = null
@@ -126,21 +145,43 @@ func _clear_selection() -> void:
 var _city_positions: Array[Vector2] = []
 
 
-## Blender ile render edilen sabit dünya haritası (tools/blender/make_map.py).
+var _map_data: Dictionary = {}
+var _city_of_map: Array = []     # haritadaki k. şehir konumu → şehir kimliği
+
+
+## Blender ile render edilen sabit dünya haritası (tools/blender/make_map.py): döşemeler + iller.
 func _load_baked_map() -> bool:
-	if not FileAccess.file_exists("res://data/map.json") or not ResourceLoader.exists("res://assets/map/world_core.jpg"):
+	if not FileAccess.file_exists("res://data/map.json"):
 		return false
-	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/map.json"))
-	for p: Array in data["cities"]:
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/map.json"))
+	if not (data is Dictionary) or not data.has("tiles"):
+		return false
+	if not ResourceLoader.exists("res://assets/map/" + String(data["tiles"][0]["file"])):
+		return false
+	_map_data = data
+	var order: Array = range(data["cities"].size())
+	order.shuffle()   # her oyunda devletler farklı yerlerde başlar
+	_city_of_map.resize(order.size())
+	for i: int in order.size():
+		var p: Array = data["cities"][order[i]]
 		_city_positions.append(Vector2(float(p[0]), float(p[1])))
-	_city_positions.shuffle()   # her oyunda devletler farklı yerlerde başlar
-	for layer: Array in [["world_bg", data["bg"], -2], ["world_core", data["core"], -1]]:
+		_city_of_map[order[i]] = i
+	var layers: Array = [["world_bg.jpg", data["bg"], -3]]
+	for t: Dictionary in data["tiles"]:
+		layers.append([t["file"], t["rect"], -2])
+	for layer: Array in layers:
+		if not ResourceLoader.exists("res://assets/map/" + String(layer[0])):
+			continue
 		var rect: Array = layer[1]
+		var tex: Texture2D = load("res://assets/map/" + String(layer[0]))
+		if tex == null:
+			continue
 		var spr: Sprite2D = Sprite2D.new()
-		spr.texture = load("res://assets/map/%s.jpg" % layer[0])
+		spr.texture = tex
 		spr.centered = false
 		spr.position = Vector2(float(rect[0]), float(rect[1]))
-		spr.scale = Vector2(float(rect[2]), float(rect[3])) / spr.texture.get_size()
+		# Döşeme dikişlerinde ince boşluk kalmasın diye yarım piksel taşır.
+		spr.scale = (Vector2(float(rect[2]), float(rect[3])) + Vector2(1.5, 1.5)) / spr.texture.get_size()
 		spr.z_index = layer[2]
 		spr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		_terrain.add_child(spr)
@@ -173,6 +214,12 @@ func _spawn_cities() -> void:
 	TechManager.reset()
 	EventManager.reset()
 	MilitaryManager.reset()
+	if not _map_data.is_empty():
+		BorderManager.setup(_map_data, _city_of_map)
+		_overlay = BORDER_OVERLAY.new()
+		_overlay.name = "Borders"
+		add_child(_overlay)
+		move_child(_overlay, _cities_root.get_index())
 
 	for d: Dictionary in datas:
 		var city: City = CITY_SCENE.instantiate()

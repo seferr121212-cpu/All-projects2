@@ -4,6 +4,7 @@ extends CanvasLayer
 
 const TECH_PANEL: PackedScene = preload("res://scenes/ui/TechPanel.tscn")
 const DIPLOMACY_PANEL: PackedScene = preload("res://scenes/ui/DiplomacyPanel.tscn")
+const BORDER_PANEL: GDScript = preload("res://scenes/ui/BorderPanel.gd")
 const EVENT_POPUP: PackedScene = preload("res://scenes/ui/EventPopup.tscn")
 const END_SCREEN: PackedScene = preload("res://scenes/ui/EndScreen.tscn")
 const LEVEL_COLORS: Dictionary = {
@@ -28,6 +29,8 @@ const MAX_TOASTS: int = 7
 
 var _tech_panel: PanelContainer
 var _diplomacy_panel: PanelContainer
+var _border_panel: PanelContainer
+var _shown_province: int = -1
 var _event_popup: PanelContainer
 var _end_screen: Control
 
@@ -41,9 +44,10 @@ var _action_buttons: Array[Dictionary] = []   # { "btn": Button, "check": Callab
 func _ready() -> void:
 	_tech_panel = TECH_PANEL.instantiate()
 	_diplomacy_panel = DIPLOMACY_PANEL.instantiate()
+	_border_panel = BORDER_PANEL.new()
 	_event_popup = EVENT_POPUP.instantiate()
 	_end_screen = END_SCREEN.instantiate()
-	for n: Node in [_tech_panel, _diplomacy_panel, _event_popup, _end_screen]:
+	for n: Node in [_tech_panel, _diplomacy_panel, _border_panel, _event_popup, _end_screen]:
 		add_child(n)
 
 	_style_hud()
@@ -57,6 +61,14 @@ func _ready() -> void:
 		(_speed_buttons[s] as Button).pressed.connect(func() -> void: GameManager.set_speed(s))
 	_tech_button.pressed.connect((_tech_panel as Object).call.bind("toggle"))
 	_diplomacy_button.pressed.connect((_diplomacy_panel as Object).call.bind("toggle"))
+	var border_button: Button = Button.new()
+	border_button.text = "Sınırlar"
+	border_button.tooltip_text = "Sınır güvenliği [B]"
+	border_button.pressed.connect((_border_panel as Object).call.bind("toggle"))
+	_diplomacy_button.get_parent().add_child(border_button)
+	BorderManager.changed.connect(func() -> void:
+		if _shown_province >= 0:
+			_rebuild_province_panel())
 
 	GameManager.date_changed.connect(func(_y: float) -> void: _refresh_date())
 	GameManager.speed_changed.connect(func(_s: int) -> void: _refresh_speed_buttons())
@@ -111,6 +123,7 @@ func _style_hud() -> void:
 func bind_map(map: Node) -> void:
 	map.city_selected.connect(show_city)
 	map.selection_cleared.connect(hide_city)
+	map.province_selected.connect(show_province)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -123,9 +136,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_tech_panel.toggle()
 		KEY_F:
 			_diplomacy_panel.toggle()
+		KEY_B:
+			_border_panel.toggle()
 		KEY_ESCAPE:
 			_tech_panel.visible = false
 			_diplomacy_panel.visible = false
+			_border_panel.visible = false
 		_:
 			return
 	get_viewport().set_input_as_handled()
@@ -135,7 +151,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 func show_city(city: City) -> void:
 	_shown_city = city
+	_shown_province = -1
 	_rebuild_city_panel()
+	_open_side_panel()
+
+
+func _open_side_panel() -> void:
 	if not _city_panel.visible:
 		_city_panel.visible = true
 		_city_panel.modulate.a = 0.0
@@ -147,6 +168,7 @@ func show_city(city: City) -> void:
 
 func hide_city() -> void:
 	_shown_city = null
+	_shown_province = -1
 	_city_panel.visible = false
 
 
@@ -296,6 +318,66 @@ func _update_city_dynamic() -> void:
 		btn.text = entry["label"] + (("   — " + reason) if reason != "" else "")
 
 
+# --- İl paneli ------------------------------------------------------------------------
+
+func show_province(pid: int) -> void:
+	_shown_city = null
+	_shown_province = pid
+	_rebuild_province_panel()
+	_open_side_panel()
+
+
+func _rebuild_province_panel() -> void:
+	for child: Node in _content.get_children():
+		child.queue_free()
+	_action_buttons.clear()
+	_dyn_label = null
+	_stability_bar = null
+	var pid: int = _shown_province
+	if pid < 0 or pid >= BorderManager.provinces.size():
+		return
+	var pr: Dictionary = BorderManager.provinces[pid]
+	var p: int = GameManager.PLAYER_ID
+	var o: int = BorderManager.owner_of(pid)
+	var mine: bool = o == p
+	var col: Color = DiplomacyManager.factions[o]["color"]
+	_label(pr["name"], 22, col.lightened(0.3))
+	_label("%s  •  Bağlı şehir: %s" % ["Senin ilin" if mine else DiplomacyManager.get_faction_name(o),
+		EconomyManager.cities[pr["city"]]["name"]])
+	var terr: Dictionary = BorderManager.TERRAIN.get(pr["terrain"], BorderManager.TERRAIN["plain"])
+	_label("Arazi: %s (saldıran kara gücü ×%.2f)%s" % [terr["name"], terr["att"], "  •  Kıyı" if pr["coast"] else ""], 0, Color("94a3b8"))
+	var nbs: Array[int] = BorderManager.neighbors_of_province(pid)
+	var nb_names: PackedStringArray = []
+	for g: int in nbs:
+		nb_names.append(DiplomacyManager.get_faction_name(g) + (" (SAVAŞ)" if DiplomacyManager.is_at_war(o, g) else ""))
+	_label("Sınır komşuları: %s" % (", ".join(nb_names) if not nb_names.is_empty() else "yok (iç il)"))
+	var visible_info: bool = mine or BorderManager.intel(p, o) >= 2
+	if not visible_info:
+		_label("Tahkimat: bilinmiyor — bu sınıra karakol/radar kurarak istihbarat topla.", 0, Color("fca5a5"))
+		return
+	_label("İstihbarat kapsaması: %d  •  Tahkimat: %s" % [BorderManager.coverage(pid), BorderManager.fort_summary(pid)])
+	if BorderManager.builds.has(pid):
+		var b: Dictionary = BorderManager.builds[pid]
+		_label("🔨 %s — %d ay" % [BorderManager.FORTS[b["type"]]["name"], b["remaining"]], 0, Color("fbbf24"))
+	if not mine:
+		return
+	_content.add_child(HSeparator.new())
+	_label("Tahkimat Kur", 18, Color("fbbf24"))
+	for t: String in BorderManager.FORT_ORDER:
+		var d: Dictionary = BorderManager.FORTS[t]
+		var lvl: int = BorderManager.level(pid, t)
+		var c: Dictionary = BorderManager.fort_cost(t, lvl)
+		_action_button("%s %d/%d  (%d🏭 %d💰, %d ay)" % [d["name"], lvl, d["max"], roundi(c["industry"]), roundi(c["gold"]), d["months"]],
+			d["desc"],
+			func() -> String: return BorderManager.can_fortify(p, pid, t),
+			func() -> String: return BorderManager.fortify(p, pid, t))
+	_label("Sınır orduları ve duruş için: Sınırlar [B]", 0, Color("94a3b8"))
+	for entry: Dictionary in _action_buttons:
+		var reason: String = entry["check"].call()
+		(entry["btn"] as Button).disabled = reason != ""
+		(entry["btn"] as Button).text = entry["label"] + (("   — " + reason) if reason != "" else "")
+
+
 # --- Üst bar ------------------------------------------------------------------------
 
 func _refresh_date() -> void:
@@ -318,6 +400,11 @@ func _refresh_resources() -> void:
 		l.text = "%s%s (%+.1f)" % [prefix, _fmt(int(totals[res])), rates[res]]
 		l.tooltip_text = "%s: stok ve aylık net değişim" % EconomyManager.RESOURCE_NAMES[res]
 	_update_city_dynamic()
+	if _shown_province >= 0:
+		for entry: Dictionary in _action_buttons:
+			var reason: String = entry["check"].call()
+			(entry["btn"] as Button).disabled = reason != ""
+			(entry["btn"] as Button).text = entry["label"] + (("   — " + reason) if reason != "" else "")
 
 
 # --- Bildirimler -----------------------------------------------------------------------

@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cqbg31gga8p11"
-path.s3tc="res://.godot/imported/world_core.jpg-5e1442f1fbae6608a4e1e915e6de3f5a.s3tc.ctex"
+uid="uid://betxt6g8tqmt1"
+path.s3tc="res://.godot/imported/world_1_1.jpg-d5c2701879bb86e0edc0a866951aa649.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/map/world_core.jpg"
-dest_files=["res://.godot/imported/world_core.jpg-5e1442f1fbae6608a4e1e915e6de3f5a.s3tc.ctex"]
+source_file="res://assets/map/world_1_1.jpg"
+dest_files=["res://.godot/imported/world_1_1.jpg-d5c2701879bb86e0edc0a866951aa649.s3tc.ctex"]
 
 [params]
 

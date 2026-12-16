@@ -23,6 +23,8 @@ func _on_month(year: int, _month: int) -> void:
 		_research(f)
 		_train(f)
 		_military(f)
+		if (month_index + f) % 3 == 1:
+			BorderManager.ai_manage(f)
 		if (month_index + f) % DIPLOMACY_PERIOD == 0:
 			_diplomacy(f, year)
 
@@ -111,6 +113,7 @@ func _train(f: int) -> void:
 
 func _military(f: int) -> void:
 	for enemy: int in DiplomacyManager.enemies_of(f):
+		var border_def: float = BorderManager.front_defense(enemy, f) * 1.3
 		for src_id: int in EconomyManager.cities_of(f):
 			var src: Dictionary = EconomyManager.cities[src_id]
 			var my_power: float = MilitaryManager.power_attack(src["garrison"], f)
@@ -120,7 +123,7 @@ func _military(f: int) -> void:
 			var best_dist: float = INF
 			for tid: int in EconomyManager.cities_of(enemy):
 				var d: float = src["pos"].distance_to(EconomyManager.cities[tid]["pos"])
-				if d < best_dist and my_power >= MilitaryManager.city_defense(tid) * 1.8:
+				if d < best_dist and my_power >= MilitaryManager.city_defense(tid) * 1.8 + border_def:
 					best_dist = d
 					best_target = tid
 			if best_target >= 0:

@@ -77,7 +77,7 @@ func _decorate() -> void:
 	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(rect)
 	move_child(rect, 0)
-	if ResourceLoader.exists("res://assets/map/world_core.jpg"):
+	if ResourceLoader.exists("res://assets/map/world_0_0.jpg"):
 		_add_map_backdrop()
 		_style_title()
 		return
@@ -105,7 +105,7 @@ func _add_map_backdrop() -> void:
 	add_child(holder)
 	move_child(holder, 1)
 	var map: TextureRect = TextureRect.new()
-	map.texture = load("res://assets/map/world_core.jpg")
+	map.texture = load("res://assets/map/world_0_0.jpg")
 	map.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	map.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	map.set_anchors_preset(Control.PRESET_FULL_RECT)
