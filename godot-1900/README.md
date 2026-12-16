@@ -76,7 +76,9 @@ Kendi şehirlerinin her biri 48×48 karelik bir plan ızgarasıdır. Şehir pane
 - Hat aracıyla durakları sırayla tıkla, sağ tık / Enter ile hattı tamamla. Hat listesi sağdaki kartta (durum: çalışıyor / depo gerekli / yol bağlantısı yok), her hat silinebilir. Durak başına aylık bakım ödenir.
 - **Vapur hattı** (kıyı şehirleri): denize uzanan iskeleler; vapurlar açık denizden (kıyıdan uzak) rota bulur, ~%38 pay.
 - **Havalimanı** (Havacılık, şehir başına bir tane, 5×5): mutluluğa ve nüfusa bağlı turizm geliri, ticaret talebi artar; uçak gürültüsü çevresindeki konutların değerini düşürür. Pistte iniş-kalkış yapan uçaklar görünür.
-- Ulaşım binaları "Ulaşım" sekmesinde, hat araçları "Hatlar" sekmesinde.
+- **Otoyol** (Lojistik, kare başı 16 altın): sokağın ~6 katı kapasite, yakındaki uzun yolculukları üstlenir. Binalara doğrudan erişim vermez, sokakla bağlanmalı. Harita kenarına ulaşan ve sokağa bağlı otoyol "bölgesel bağlantı" sağlar: ticaret ve sanayi üretimi +%10, sanayi talebi artar. 2 kare çevresindeki konutlarda gürültü (arazi değeri düşer). Otoyolda iki şeritli akan trafik ve kamyonlar görünür.
+- **Otopark / Katlı otopark** (motorlu çağ): otoparksız ticaret binaları arazi değeri kaybeder ve park yeri arayan araçlar trafiği %30 artırır. Kapsama "Otopark" katmanında ve istatistik kartında görünür.
+- Yol, bulvar ve otoyol "Yollar & Bölgeler" sekmesinde; ulaşım binaları ve otoparklar "Ulaşım" sekmesinde, hat araçları "Hatlar" sekmesinde. "Gürültü" katmanı otoyol gürültüsünü gösterir.
 - Bilgi katmanları: **Trafik** (yeşil → kırmızı) ve **Toplu taşıma** (durak kapsaması, yolculukların taşınma payı).
 
 ## Ses ve içerik

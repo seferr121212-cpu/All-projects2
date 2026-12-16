@@ -559,5 +559,49 @@
    "unique": true
   },
   "civic": true
+ },
+ "parking_lot": {
+  "name": "Otopark",
+  "cost": {
+   "industry": 5,
+   "gold": 15
+  },
+  "months": 1,
+  "effects": {},
+  "requires_tech": "internal_combustion",
+  "description": "Açık otopark. Motorlu çağda çevresindeki ticaret binalarının park sorununu çözer: arazi değeri artar, park yeri arayan araç trafiği kalkar.",
+  "plan": {
+   "size": 1,
+   "power": 0,
+   "water": 0,
+   "jobs": 5,
+   "service": "parking",
+   "radius": 4,
+   "upkeep": 0.05
+  },
+  "civic": true
+ },
+ "parking_garage": {
+  "name": "Katlı Otopark",
+  "cost": {
+   "industry": 40,
+   "gold": 50
+  },
+  "months": 3,
+  "effects": {
+   "gold": 0.2
+  },
+  "requires_tech": "mass_production",
+  "description": "Çok katlı otopark: geniş bir ticaret alanının park ihtiyacını karşılar, otopark ücretinden küçük gelir getirir.",
+  "plan": {
+   "size": 2,
+   "power": -1,
+   "water": 0,
+   "jobs": 40,
+   "service": "parking",
+   "radius": 8,
+   "upkeep": 0.3
+  },
+  "civic": true
  }
 }

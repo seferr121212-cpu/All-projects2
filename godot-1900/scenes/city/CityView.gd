@@ -10,9 +10,9 @@ const TH: float = 32.0
 const TILE_PPM: float = 64.0 / (8.0 * 1.41421356)   # sprite ölçeği: ızgara kare kenarı 8 m
 const DIRS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 const CATEGORIES: Array = [
-	["Yollar & Bölgeler", ["road", "zone_r", "zone_c", "zone_i", "dezone", "bulldoze"]],
+	["Yollar & Bölgeler", ["road", "avenue", "highway", "zone_r", "zone_c", "zone_i", "dezone", "bulldoze"]],
 	["Hizmetler", ["b:police", "b:fire_station", "b:school", "b:hospital", "b:park", "b:university", "b:barracks"]],
-	["Ulaşım", ["road", "avenue", "b:tram_stop", "b:transit_depot", "b:metro_station", "b:train_station", "b:ferry_pier", "b:airport"]],
+	["Ulaşım", ["b:tram_stop", "b:transit_depot", "b:metro_station", "b:train_station", "b:ferry_pier", "b:airport", "b:parking_lot", "b:parking_garage"]],
 	["Hatlar", ["line:tram", "line:metro", "line:rail", "line:ferry"]],
 	["Altyapı", ["b:coal_plant", "b:water_tower", "b:power_plant", "b:solar_farm", "b:harbor"]],
 	["Üretim", ["b:farm", "b:factory", "b:mega_factory", "b:arms_factory", "b:market", "b:bank", "b:finance_center", "b:research_lab", "b:data_center"]],
@@ -24,6 +24,7 @@ const TOOLS: Dictionary = {
 	"zone_i": ["Sanayi bölgesi", "Atölye ve fabrikalar: sanayi üretir ama çevresini kirletir.", "p_ind1_0"],
 	"dezone": ["Bölgeyi kaldır", "Seçilen alandaki bölgelemeyi ve bölge binalarını kaldırır.", ""],
 	"avenue": ["Bulvar", "Sürükleyerek sokakları bulvara çevir: 2,4 kat kapasite (kare başı 6 altın, İçten Yanmalı Motor).", ""],
+	"highway": ["Otoyol", "Sürükleyerek otoyol çiz (kare başı 16 altın, Lojistik). Çok yüksek kapasite, uzun yolculukları üstlenir; binalara erişim vermez, sokakla bağla. Harita kenarına ulaşırsa bölgesel ticaret +%10. Yanındaki konutlarda gürültü.", ""],
 	"line:tram": ["Tramvay / otobüs hattı", "Durakları sırayla tıkla; sağ tık veya Enter ile hattı tamamla. Yollar üzerinden gider, depo gerekir.", "p_tram_stop"],
 	"line:metro": ["Metro hattı", "Metro istasyonlarını sırayla tıkla; yer altından gider, yollara yük bindirmez.", "p_metro_station"],
 	"line:ferry": ["Vapur hattı", "İskeleleri sırayla tıkla; vapurlar deniz üzerinden gider (kıyı şehri).", "p_ferry_pier"],
@@ -32,7 +33,7 @@ const TOOLS: Dictionary = {
 }
 const OVERLAYS: Array = [["", "Normal"], ["lv", "Arazi değeri"], ["pollution", "Kirlilik"], ["police", "Güvenlik"],
 	["fire", "İtfaiye"], ["health", "Sağlık"], ["education", "Eğitim"], ["park", "Park"],
-	["traffic", "Trafik"], ["transit", "Toplu taşıma"]]
+	["traffic", "Trafik"], ["transit", "Toplu taşıma"], ["parking", "Otopark"], ["noise", "Gürültü"]]
 
 var city_id: int = -1
 var hud: Node
@@ -324,6 +325,9 @@ func _draw_roads() -> void:
 					_cv.draw_line(e[0], e[1], Color(0.3, 0.38, 0.2, 0.5 * (1.0 - fade)), 2.0)
 			continue
 		var acol: Color = Color(0.55, 0.56, 0.58).lerp(fog, fade * 0.8)
+		if lvl == 3:
+			_draw_highway_tile(t, tiles, Color(0.42, 0.43, 0.45).lerp(fog, fade * 0.8), asphalt, fade)
+			continue
 		_tex_quad(t, Vector2.ZERO, Vector2(1, 0), Vector2(1, 1), Vector2(0, 1), acol, asphalt, 0.5)
 		# Kaldırımlar (yolu olmayan kenarlarda)
 		var sw: float = 0.13 if lvl < 2 else 0.08
@@ -375,6 +379,64 @@ func _draw_roads() -> void:
 			# Viraj: ince orta çizgi
 			_cv.draw_line(_iso(ctr + Vector2(conn[0]) * 0.5), _iso(ctr), Color(0.98, 0.85, 0.3, 0.6), 1.2)
 			_cv.draw_line(_iso(ctr), _iso(ctr + Vector2(conn[1]) * 0.5), Color(0.98, 0.85, 0.3, 0.6), 1.2)
+
+
+## Otoyol karesi: koyu asfalt, kenarda bariyer, ortada beton refüj, iki şeritli çizgiler.
+func _draw_highway_tile(t: Vector2i, tiles: Dictionary, col: Color, asphalt: Texture2D, fade: float) -> void:
+	_tex_quad(t, Vector2.ZERO, Vector2(1, 0), Vector2(1, 1), Vector2(0, 1), col, asphalt, 0.5)
+	var tt: Vector2 = Vector2(t)
+	var ctr: Vector2 = tt + Vector2(0.5, 0.5)
+	var hw: Array[Vector2i] = []
+	for d: Vector2i in DIRS:
+		if int(tiles.get(t + d, 0)) == 3:
+			hw.append(d)
+	var a_l: float = 1.0 - fade
+	# Bariyerler: otoyol ya da yol olmayan kenarlarda
+	for d: Vector2i in DIRS:
+		if tiles.has(t + d):
+			continue
+		var e: PackedVector2Array = _edge(t, d, 0.04)
+		_cv.draw_line(e[0] + Vector2(0, -2), e[1] + Vector2(0, -2), Color(0.85, 0.86, 0.88, a_l), 2.0)
+		_cv.draw_line(e[0], e[1], Color(0.25, 0.26, 0.28, 0.6 * a_l), 1.0)
+	if fade > 0.6:
+		return
+	var axes: Array[Vector2] = []
+	if hw.has(Vector2i(1, 0)) or hw.has(Vector2i(-1, 0)):
+		axes.append(Vector2(1, 0))
+	if hw.has(Vector2i(0, 1)) or hw.has(Vector2i(0, -1)):
+		axes.append(Vector2(0, 1))
+	if axes.is_empty():
+		axes.append(Vector2(1, 0))
+	if axes.size() == 2:
+		# Kavşak (yonca): sarı çapraz tarama
+		var q: PackedVector2Array = _diamond(t, 0.18)
+		_cv.draw_colored_polygon(q, Color(0.36, 0.37, 0.39))
+		for k: int in 4:
+			var f: float = 0.25 + k * 0.17
+			_cv.draw_line(_iso(tt + Vector2(f, 0.2)), _iso(tt + Vector2(0.2, f)), Color(0.95, 0.8, 0.2, 0.7), 1.2)
+		return
+	var dv: Vector2 = axes[0]
+	var side: Vector2 = Vector2(-dv.y, dv.x)
+	var m0: Vector2 = ctr - dv * 0.5
+	var m1: Vector2 = ctr + dv * 0.5
+	# Orta beton refüj (Jersey bariyer)
+	var w: float = 0.045
+	_cv.draw_colored_polygon(PackedVector2Array([_iso(m0 - side * w), _iso(m1 - side * w), _iso(m1 + side * w), _iso(m0 + side * w)]), Color(0.78, 0.77, 0.74))
+	_cv.draw_line(_iso(m0) + Vector2(0, -2.5), _iso(m1) + Vector2(0, -2.5), Color(0.92, 0.91, 0.88), 1.5)
+	# Şerit çizgileri: kenarda düz, aralarda kesikli
+	for sgn: float in [-1.0, 1.0]:
+		_cv.draw_line(_iso(m0 + side * 0.43 * sgn), _iso(m1 + side * 0.43 * sgn), Color(1, 1, 1, 0.75), 1.0)
+		_cv.draw_dashed_line(_iso(m0 + side * 0.25 * sgn), _iso(m1 + side * 0.25 * sgn), Color(1, 1, 1, 0.7), 1.0, 4.0)
+	# Sokak bağlantısı: rampa oku
+	for d: Vector2i in DIRS:
+		if tiles.has(t + d) and int(tiles[t + d]) != 3:
+			var dd: Vector2 = Vector2(d)
+			var p0: Vector2 = ctr + dd * 0.15
+			var p1: Vector2 = ctr + dd * 0.42
+			_cv.draw_line(_iso(p0), _iso(p1), Color(1, 1, 1, 0.8), 1.6)
+			var sd: Vector2 = Vector2(-dd.y, dd.x)
+			_cv.draw_line(_iso(p1), _iso(p1 - dd * 0.1 + sd * 0.08), Color(1, 1, 1, 0.8), 1.6)
+			_cv.draw_line(_iso(p1), _iso(p1 - dd * 0.1 - sd * 0.08), Color(1, 1, 1, 0.8), 1.6)
 
 
 ## Önizleme, imleç, seçim ve bilgi katmanları (sık güncellenen üst katman).
@@ -504,6 +566,12 @@ func _overlay_color(o: Dictionary) -> Color:
 	match overlay:
 		"traffic":
 			return Color(0, 0, 0, 0)
+		"parking":
+			if o["id"] != "c":
+				return Color(0, 0, 0, 0)
+			return Color(0.3, 1.0, 0.45) if o.get("park", false) else Color(1.0, 0.3, 0.25)
+		"noise":
+			return Color(1.0, 0.45, 0.2) if o.get("noise", false) else Color(0.3, 1.0, 0.45)
 		"transit":
 			var ts: float = float(o.get("ts", 0.0))
 			return Color(1.0, 0.3, 0.25) if ts <= 0.0 else Color(0.5, 0.8, 1.0).lerp(Color(0.2, 0.4, 1.0), ts)
@@ -701,12 +769,15 @@ func _tool_tile(key: String) -> void:
 	else:
 		title = TOOLS[key][0]
 		tip = TOOLS[key][1]
-		sub = { "road": "2 altın/kare", "avenue": "6 altın/kare" }.get(key, "ücretsiz" if key.begins_with("zone") else "")
+		sub = { "road": "2 altın/kare", "avenue": "6 altın/kare", "highway": "16 altın/kare" }.get(key, "ücretsiz" if key.begins_with("zone") else "")
 		icon_tex = _tex(String(TOOLS[key][2])) if TOOLS[key][2] != "" else null
 		check = func() -> String: return ""
 		if key == "avenue":
 			check = func() -> String:
 				return "" if TechManager.has(GameManager.PLAYER_ID, CityPlanner.AVENUE_TECH) else "Teknoloji: İçten Yanmalı Motor"
+		elif key == "highway":
+			check = func() -> String:
+				return "" if TechManager.has(GameManager.PLAYER_ID, CityPlanner.HIGHWAY_TECH) else "Teknoloji: Lojistik"
 		elif key.begins_with("line:"):
 			var lk: String = key.substr(5)
 			title = CityPlanner.line_name(lk) + " hattı"
@@ -739,7 +810,7 @@ func _tool_tile(key: String) -> void:
 	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(ic)
 	if icon_tex == null:
-		var sym: Label = UIKit.label(v, { "road": "═", "avenue": "☰", "dezone": "▢", "bulldoze": "⛏" }.get(key, "•"), 20)
+		var sym: Label = UIKit.label(v, { "road": "═", "avenue": "☰", "highway": "⇶", "dezone": "▢", "bulldoze": "⛏" }.get(key, "•"), 20)
 		sym.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		ic.queue_free()
 	var t: Label = UIKit.label(v, title, 12)
@@ -808,6 +879,13 @@ func _refresh_stats() -> void:
 	UIKit.bar_row(_stats_box, "Trafik", clampf(tr / 1.5, 0.0, 1.0),
 		UIKit.GOOD if tr < 0.7 else (UIKit.WARN if tr < 1.0 else UIKit.BAD),
 		"%s  (%d tıkalı yol)" % ["akıcı" if tr < 0.7 else ("yoğun" if tr < 1.0 else "SIKIŞIK"), int(s.get("jammed", 0))])
+	if int(s.get("highway", 0)) > 0:
+		UIKit.kv(_stats_box, "Otoyol", ("bölgeye bağlı • ticaret +%10" if s.get("hw_link", false) else "kenara ve sokağa bağla"),
+			UIKit.GOOD if s.get("hw_link", false) else UIKit.WARN)
+	if s.get("parking_need", false) and int(s.get("n_c", 0)) > 0:
+		var pk: float = float(s.get("parking", 0.0))
+		UIKit.bar_row(_stats_box, "Otopark", pk, UIKit.GOOD if pk >= 0.7 else (UIKit.WARN if pk >= 0.3 else UIKit.BAD),
+			"%d%% ticaret kapsanıyor" % roundi(pk * 100.0))
 	if int(s.get("airports", 0)) > 0:
 		UIKit.kv(_stats_box, "✈ Turizm geliri", "+%.1f altın/ay" % float(s.get("tourism", 0.0)), UIKit.GOOD)
 	UIKit.bar_row(_stats_box, "Toplu taşıma", float(s.get("transit_share", 0.0)), Color("38bdf8"),
@@ -850,6 +928,10 @@ func _show_selected() -> void:
 		_info_box.add_child(chips)
 		for sv: String in ["police", "fire", "health", "education", "park"]:
 			UIKit.chip(chips, ("✔ " if have.has(sv) else "✗ ") + String(CityPlanner.SERVICE_NAMES[sv]), UIKit.GOOD if have.has(sv) else UIKit.BAD)
+		if o["id"] == "c" and CityPlanner.stats(city_id).get("parking_need", false):
+			UIKit.chip(chips, "✔ Otopark" if o.get("park", false) else "✗ Otopark — park yeri sorunu", UIKit.GOOD if o.get("park", false) else UIKit.BAD)
+		if o.get("noise", false):
+			UIKit.chip(chips, "🔊 Otoyol gürültüsü", UIKit.WARN)
 		var need: String = ""
 		if int(o["level"]) == 1:
 			need = "Gelişmek için: arazi değeri %45+, yeterli elektrik ve su."
@@ -991,7 +1073,12 @@ func _update_preview() -> void:
 			" — sağ tık/Enter ile tamamla" if _line_draft.size() >= 2 else " — durak tıkla"]
 		return
 	var a: Vector2i = _drag_from if _drag_from != Vector2i(-1, -1) else _hover
-	if tool == "avenue":
+	if tool == "highway":
+		_preview = CityPlanner.road_path(a, _hover)
+		var n3: int = CityPlanner.highway_cost(city_id, _preview)
+		_tip.text = "Otoyol: %d kare • %d altın" % [n3, roundi(n3 * CityPlanner.HIGHWAY_COST)]
+		_preview_ok = n3 > 0 and EconomyManager.can_afford(GameManager.PLAYER_ID, { "gold": n3 * CityPlanner.HIGHWAY_COST })
+	elif tool == "avenue":
 		_preview = CityPlanner.road_path(a, _hover)
 		var n2: int = 0
 		for t: Vector2i in _preview:
@@ -1019,6 +1106,8 @@ func _apply(a: Vector2i, b: Vector2i) -> void:
 			err = CityPlanner.build_roads(city_id, CityPlanner.road_path(a, b))
 		"avenue":
 			err = CityPlanner.upgrade_roads(city_id, CityPlanner.road_path(a, b))
+		"highway":
+			err = CityPlanner.build_highway(city_id, CityPlanner.road_path(a, b))
 		"zone_r", "zone_c", "zone_i":
 			if CityPlanner.zone(city_id, CityPlanner.rect_tiles(a, b), tool.substr(5)) == 0:
 				err = "Bölgelenecek uygun kare yok (yola en fazla 3 kare uzak, boş alan)"
@@ -1188,6 +1277,27 @@ func _draw_draft(p: Dictionary) -> void:
 			_cv.draw_dashed_line(prev, _iso(Vector2(_hover) + Vector2(0.5, 0.5)), Color(col2.r, col2.g, col2.b, 0.6), 2.0, 6.0)
 
 
+## Otoyol trafiği: her yönde iki şerit, hızlı akan arabalar ve kamyonlar. Çizilen araç sayısını döndürür.
+func _highway_cars(t: Vector2i, dir: Vector2, side: Vector2, cg: float, time: float, detail: bool) -> int:
+	var n: int = mini(8, 2 + int(cg * 8.0))
+	var speed: float = 1.6 / (1.0 + cg * cg * 3.0)
+	var h: int = hash(t)
+	for k: int in n:
+		var lane: float = 1.0 if k % 2 == 0 else -1.0
+		var off: float = 0.15 if (k >> 1) % 2 == 0 else 0.34
+		var lspd: float = speed * (1.0 if off > 0.2 else 1.25)
+		var f: float = fposmod(time * lspd * lane + float((h >> (k * 2)) & 63) / 63.0 + k * 0.29, 1.0)
+		var pos: Vector2 = Vector2(t) + Vector2(0.5, 0.5) + dir * (f - 0.5) + side * off * lane
+		var truck: bool = (h + k) % 5 == 0
+		var cc: Color = Color("e5e7eb") if truck else CAR_COLORS[(h + k) % CAR_COLORS.size()]
+		var ln: float = 0.36 if truck else 0.22
+		if detail:
+			_vehicle(pos, dir, ln, 0.12, cc, 4.0)
+		else:
+			_anim.draw_colored_polygon(_car_quad(pos, dir, ln, 0.12), cc)
+	return n
+
+
 ## Hareketli araçlar: hatlardaki tramvay/otobüs, metro ve trenler; yollardaki arabalar.
 func _draw_anim() -> void:
 	var p: Dictionary = CityPlanner.plan_of(city_id)
@@ -1206,9 +1316,17 @@ func _draw_anim() -> void:
 			continue
 		if not vis.has_point(_iso(Vector2(t) + Vector2(0.5, 0.5))):
 			continue
-		var axis_x: bool = p["roads"].has(t + Vector2i(1, 0)) or p["roads"].has(t + Vector2i(-1, 0))
+		var hwy: bool = int(p["roads"].get(t, 1)) == 3
+		var axis_x: bool
+		if hwy:
+			axis_x = CityPlanner.is_highway(p, t + Vector2i(1, 0)) or CityPlanner.is_highway(p, t + Vector2i(-1, 0))
+		else:
+			axis_x = p["roads"].has(t + Vector2i(1, 0)) or p["roads"].has(t + Vector2i(-1, 0))
 		var dir: Vector2 = Vector2(1, 0) if axis_x else Vector2(0, 1)
 		var side: Vector2 = Vector2(0, 1) if axis_x else Vector2(1, 0)
+		if hwy:
+			budget -= _highway_cars(t, dir, side, cg, time, detail)
+			continue
 		var n: int = mini(4, 1 + int(cg * 2.5))
 		var speed: float = 0.6 / (1.0 + cg * cg * 2.0)
 		var h: int = hash(t)

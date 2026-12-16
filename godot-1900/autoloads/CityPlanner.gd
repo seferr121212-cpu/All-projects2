@@ -23,9 +23,15 @@ const IND_POLLUTION: Array[float] = [0.0, 0.15, 0.25, 0.3]
 const ROAD_COST: float = 2.0                 # altın / kare
 const ROAD_UPKEEP: float = 0.004             # altın / kare / ay
 ## Ulaşım: yol kapasitesi (araç yolculuğu birimi), bulvar maliyeti, hat türleri.
-const ROAD_CAP: Array[float] = [0.0, 24.0, 56.0]   # sokak, bulvar
+const ROAD_CAP: Array[float] = [0.0, 24.0, 56.0, 150.0]   # sokak, bulvar, otoyol
 const AVENUE_COST: float = 6.0
 const AVENUE_TECH: String = "internal_combustion"
+## Otoyol: binalara erişim vermez (yalnız sokaklardan bağlanır), uzun yolculukları üstlenir, çevresine gürültü yapar.
+const HIGHWAY_COST: float = 16.0
+const HIGHWAY_UPKEEP: float = 0.03
+const HIGHWAY_TECH: String = "logistics"
+## Otopark: motorlu çağda ticaret bölgeleri otopark ister; yoksa park yeri arayan araçlar trafiği artırır.
+const PARKING_TECH: String = "internal_combustion"
 const LINE_KINDS: Dictionary = {
 	"tram": { "name": "Tramvay", "name_late": "Otobüs", "share": 0.32, "stop_upkeep": 0.08, "color": Color("f59e0b") },
 	"metro": { "name": "Metro", "name_late": "Metro", "share": 0.58, "stop_upkeep": 0.2, "color": Color("ef4444") },
@@ -35,7 +41,7 @@ const LINE_KINDS: Dictionary = {
 const LINE_COLORS: Array[Color] = [Color("f59e0b"), Color("ef4444"), Color("22c55e"), Color("3b82f6"), Color("a855f7"),
 	Color("ec4899"), Color("14b8a6"), Color("eab308")]
 const SERVICES: Array[String] = ["police", "fire", "health", "education"]
-const SERVICE_NAMES: Dictionary = { "police": "Güvenlik", "fire": "İtfaiye", "health": "Sağlık", "education": "Eğitim", "park": "Park" }
+const SERVICE_NAMES: Dictionary = { "police": "Güvenlik", "fire": "İtfaiye", "health": "Sağlık", "education": "Eğitim", "park": "Park", "parking": "Otopark" }
 
 ## plans[city_id] = { roads, zones, water, objs, occ, next, stats }
 var plans: Dictionary = {}
@@ -202,9 +208,13 @@ func _free(p: Dictionary, t: Vector2i) -> bool:
 
 func _near_road(p: Dictionary, t: Vector2i) -> bool:
 	for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-		if p["roads"].has(t + d):
+		if p["roads"].has(t + d) and int(p["roads"][t + d]) != 3:
 			return true
 	return false
+
+
+static func is_highway(p: Dictionary, t: Vector2i) -> bool:
+	return int(p["roads"].get(t, 0)) == 3
 
 
 func _footprint_ok(p: Dictionary, pos: Vector2i, size: int, coast: bool) -> String:
@@ -496,7 +506,16 @@ func recompute(city_id: int) -> void:
 	if p["objs"].has(1) and p["objs"][1]["id"] == "townhall":
 		s["power_sup"] += 4.0   # belediyenin küçük jeneratörü
 		s["water_sup"] += 4.0
-	s["upkeep"] += p["roads"].size() * ROAD_UPKEEP
+	var n_hw: int = 0
+	for t: Vector2i in p["roads"]:
+		if int(p["roads"][t]) == 3:
+			n_hw += 1
+	s["upkeep"] += (p["roads"].size() - n_hw) * ROAD_UPKEEP + n_hw * HIGHWAY_UPKEEP
+	s["highway"] = n_hw
+	s["hw_link"] = n_hw > 0 and _highway_linked(p)
+	var cars_era: bool = TechManager.has(int(c["owner"]), PARKING_TECH)
+	s["parking_need"] = cars_era
+	var n_c_park: int = 0
 	var power_ok: float = clampf(s["power_sup"] / maxf(0.01, s["power_use"]), 0.0, 1.0) if s["power_use"] > 0.0 else 1.0
 	var water_ok: float = clampf(s["water_sup"] / maxf(0.01, s["water_use"]), 0.0, 1.0) if s["water_use"] > 0.0 else 1.0
 	s["power_ok"] = power_ok
@@ -546,6 +565,15 @@ func recompute(city_id: int) -> void:
 			tshare = minf(0.75, tshare + 0.05 * (nlines - 1))
 		o["ts"] = tshare
 		o["rail"] = on_rail
+		var noise: bool = false
+		for dx: int in range(-2, 3):
+			for dy: int in range(-2, 3):
+				if int(p["roads"].get(Vector2i(o["pos"]) + Vector2i(dx, dy), 0)) == 3:
+					noise = true
+		o["noise"] = noise
+		o["park"] = cov.has("parking")
+		if o["id"] == "c" and cov.has("parking"):
+			n_c_park += 1
 		var lv: float = 0.25
 		for sv: String in SERVICES:
 			if cov.has(sv):
@@ -558,6 +586,12 @@ func recompute(city_id: int) -> void:
 			lv -= pol * 0.15
 		if tshare > 0.0:
 			lv += 0.06 if o["id"] == "c" else 0.03
+		if noise:
+			lv -= 0.14 if o["id"] == "r" else 0.0
+		if o["id"] == "c" and cars_era:
+			lv += 0.05 if cov.has("parking") else -0.08
+		if o["id"] != "r" and s["hw_link"]:
+			lv += 0.04
 		lv -= 0.25 * clampf(float(o.get("cong", 0.0)) - 0.8, 0.0, 1.0)
 		lv *= 0.7 + 0.3 * minf(power_ok, water_ok)
 		lv = clampf(lv, 0.0, 1.0)
@@ -567,7 +601,8 @@ func recompute(city_id: int) -> void:
 		lv_sum += lv
 		if o["id"] == "r":
 			for sv: String in cov:
-				cov_count[sv] += 1
+				if cov_count.has(sv):
+					cov_count[sv] += 1
 			var w: float = HOUSING[int(o["level"])]
 			res_pop_w += w
 			happy_sum += w * (lv - pol * 0.3)
@@ -577,6 +612,7 @@ func recompute(city_id: int) -> void:
 	for sv: String in cov_count:
 		s["coverage"][sv] = float(cov_count[sv]) / maxf(1.0, s["n_r"])
 	s["pollution"] = pol_sum / maxf(1.0, s["n_r"])
+	s["parking"] = float(n_c_park) / maxf(1.0, s["n_c"])
 	s["happiness"] = happy_sum / maxf(1.0, res_pop_w)
 	# Havalimanı: mutluluğa ve nüfusa bağlı turizm/iş seyahati geliri
 	var airports: int = 0
@@ -595,21 +631,22 @@ func recompute(city_id: int) -> void:
 	_traffic(p, s)
 	var util: float = (0.6 + 0.4 * power_ok) * (0.8 + 0.2 * water_ok) * staff
 	util *= 1.0 - 0.35 * clampf(s["traffic"] - 0.7, 0.0, 1.0)   # sıkışık trafik iş gücünü yavaşlatır
+	var trade: float = 1.1 if s["hw_link"] else 1.0   # şehir dışına bağlı otoyol: bölgesel ticaret
 	for oid: int in p["objs"]:
 		var o: Dictionary = p["objs"][oid]
 		if o["kind"] != "z":
 			continue
 		var lvl: int = int(o["level"])
 		if o["id"] == "c":
-			s["gold"] += COM_GOLD[lvl] * (0.7 + 0.6 * float(o["lv"])) * util
+			s["gold"] += COM_GOLD[lvl] * (0.7 + 0.6 * float(o["lv"])) * util * trade
 		elif o["id"] == "i":
-			s["industry"] += IND_OUT[lvl] * util
+			s["industry"] += IND_OUT[lvl] * util * trade
 	# Talep (−1..1)
 	var pop: float = c["pop"]
 	s["demand_r"] = clampf((pop / maxf(1.0, s["housing"]) - 0.8) * 2.5 + (jobs - workers) / maxf(1.0, workers) * 0.6, -1.0, 1.0)
 	s["demand_c"] = clampf((pop * 0.12 - s["jobs_c"]) / maxf(1.0, pop * 0.12) + 0.15 * s["airports"], -1.0, 1.0)
 	s["gold"] += s["tourism"]
-	s["demand_i"] = clampf((pop * 0.2 - s["jobs_i"]) / maxf(1.0, pop * 0.2) + 0.15, -1.0, 1.0)
+	s["demand_i"] = clampf((pop * 0.2 - s["jobs_i"]) / maxf(1.0, pop * 0.2) + 0.15 + (0.1 if s["hw_link"] else 0.0), -1.0, 1.0)
 	# İstikrara etkisi
 	var stab: float = clampf((s["happiness"] - 0.45) * 22.0, -8.0, 8.0)
 	stab -= clampf(s["traffic"] - 0.9, 0.0, 1.0) * 4.0
@@ -732,12 +769,14 @@ func _traffic(p: Dictionary, s: Dictionary) -> void:
 		trips_total += trips
 		transit_total += trips * ts
 		var cars: float = trips * (1.0 - ts) + freight
+		if o["id"] == "c" and s.get("parking_need", false) and not o.get("park", false):
+			cars *= 1.3   # park yeri arayan araçlar
 		if cars <= 0.0:
 			continue
 		# Yakın yollar üzerinden BFS ile yayılım (yolculuk uzunluğu ~5 kare).
 		var start: Array[Vector2i] = []
 		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-			if p["roads"].has(o["pos"] + d):
+			if p["roads"].has(o["pos"] + d) and int(p["roads"][o["pos"] + d]) != 3:
 				start.append(o["pos"] + d)
 		if start.is_empty():
 			continue
@@ -751,7 +790,7 @@ func _traffic(p: Dictionary, s: Dictionary) -> void:
 				if seen.has(t):
 					continue
 				seen[t] = true
-				visits.append([t, w])
+				visits.append([t, w * (3.0 if int(p["roads"][t]) == 3 else 1.0)])   # otoyol uzun yolculukları çeker
 				for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 					if p["roads"].has(t + d) and not seen.has(t + d):
 						nxt.append(t + d)
@@ -766,10 +805,14 @@ func _traffic(p: Dictionary, s: Dictionary) -> void:
 	var csum: float = 0.0
 	var lsum: float = 0.0
 	for t: Vector2i in rload:
-		var c: float = rload[t] / ROAD_CAP[clampi(int(p["roads"].get(t, 1)), 1, 2)]
+		var c: float = rload[t] / ROAD_CAP[clampi(int(p["roads"].get(t, 1)), 1, 3)]
 		cong[t] = c
 		csum += minf(c, 2.0) * rload[t]
 		lsum += rload[t]
+	# Otoyoldan geçen bölgesel (şehir dışı) trafik: ortalamaya katılmaz, yalnız akış olarak görünür.
+	for t: Vector2i in p["roads"]:
+		if int(p["roads"][t]) == 3:
+			cong[t] = float(cong.get(t, 0.0)) + 0.18
 	p["traffic"] = cong
 	s["traffic"] = csum / maxf(1.0, lsum)
 	s["transit_share"] = transit_total / maxf(1.0, trips_total)
@@ -807,6 +850,65 @@ func upgrade_roads(city_id: int, tiles: Array[Vector2i]) -> String:
 		p["roads"][t] = 2
 	_changed(city_id)
 	return ""
+
+
+## Otoyol: boş karelere ya da mevcut yollara yapılır (kare başı 16 altın, Lojistik).
+func build_highway(city_id: int, tiles: Array[Vector2i]) -> String:
+	if not TechManager.has(GameManager.PLAYER_ID, HIGHWAY_TECH):
+		return "Teknoloji: Lojistik gerekli"
+	var p: Dictionary = plans[city_id]
+	var todo: Array[Vector2i] = []
+	for t: Vector2i in tiles:
+		if in_grid(t) and not p["occ"].has(t) and not p["water"].has(t) and int(p["roads"].get(t, 0)) != 3:
+			todo.append(t)
+	if todo.is_empty():
+		return "Otoyol yapılacak uygun kare yok"
+	if not EconomyManager.spend(GameManager.PLAYER_ID, { "gold": HIGHWAY_COST * todo.size() }):
+		return "Yetersiz altın (%d gerekli)" % roundi(HIGHWAY_COST * todo.size())
+	for t: Vector2i in todo:
+		p["roads"][t] = 3
+		p["zones"].erase(t)
+	_rebuild_paths(p)
+	_changed(city_id)
+	return ""
+
+
+func highway_cost(city_id: int, tiles: Array[Vector2i]) -> int:
+	var p: Dictionary = plans[city_id]
+	var n: int = 0
+	for t: Vector2i in tiles:
+		if in_grid(t) and not p["occ"].has(t) and not p["water"].has(t) and int(p["roads"].get(t, 0)) != 3:
+			n += 1
+	return n
+
+
+## Harita kenarına ulaşan ve en az bir sokağa bağlanan otoyol ağı var mı (bölgesel bağlantı)?
+func _highway_linked(p: Dictionary) -> bool:
+	var seen: Dictionary = {}
+	for t0: Vector2i in p["roads"]:
+		if int(p["roads"][t0]) != 3 or seen.has(t0):
+			continue
+		var edge: bool = false
+		var ramp: bool = false
+		var q: Array[Vector2i] = [t0]
+		seen[t0] = true
+		while not q.is_empty():
+			var t: Vector2i = q.pop_back()
+			if t.x == 0 or t.y == 0 or t.x == N - 1 or t.y == N - 1:
+				edge = true
+			for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var n: Vector2i = t + d
+				if not p["roads"].has(n):
+					continue
+				if int(p["roads"][n]) == 3:
+					if not seen.has(n):
+						seen[n] = true
+						q.append(n)
+				else:
+					ramp = true
+		if edge and ramp:
+			return true
+	return false
 
 
 static func line_name(kind: String) -> String:
@@ -928,7 +1030,7 @@ func _adj_roads(p: Dictionary, o: Dictionary) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	for t: Vector2i in footprint(o["pos"], int(o["size"])):
 		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-			if p["roads"].has(t + d) and not out.has(t + d):
+			if p["roads"].has(t + d) and int(p["roads"][t + d]) != 3 and not out.has(t + d):
 				out.append(t + d)
 	return out
 

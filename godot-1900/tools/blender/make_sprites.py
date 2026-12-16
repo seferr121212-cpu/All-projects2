@@ -1381,6 +1381,69 @@ def _airport(mt):
         box(x, -9.8, 1.6, 0.2, 0.8, 2.0, material("plane_tail", base=(30, 90, 170)))
 
 
+CAR_RGB = [(190, 40, 40), (40, 80, 170), (230, 230, 225), (40, 40, 45), (200, 170, 40), (60, 130, 80)]
+
+
+def _car(x, y, rot, rgb, k):
+    body = material("pcar_%d" % k, base=rgb)
+    glass = material("pcar_glass", base=(50, 70, 90))
+    if rot:
+        box(x, y, 0.15, 1.7, 3.6, 0.7, body)
+        box(x, y - 0.2, 0.85, 1.5, 1.8, 0.5, glass)
+    else:
+        box(x, y, 0.15, 3.6, 1.7, 0.7, body)
+        box(x - 0.2, y, 0.85, 1.8, 1.5, 0.5, glass)
+
+
+def _parking_lot(mt):
+    box(0, 0, 0, 7.8, 7.8, 0.08, material("park_asph", base=(78, 80, 84)))
+    white = material("rw_white", base=(240, 240, 235))
+    for i in range(4):
+        x = -3.6 + i * 2.4
+        for y in (-2.1, 2.1):
+            box(x, y, 0.09, 0.08, 3.2, 0.02, white)
+    curb = material("stop_curb", base=(150, 150, 145))
+    for y in (-3.85, 3.85):
+        box(0, y, 0, 7.8, 0.15, 0.25, curb)
+    k = 0
+    for i, y in [(0, -2.1), (2, -2.1), (1, 2.1), (2, 2.1)]:
+        _car(-2.4 + i * 2.4, y, True, CAR_RGB[k % len(CAR_RGB)], k)
+        k += 1
+    box(3.6, 0, 0, 0.12, 0.12, 2.6, material("stop_pole", base=(70, 74, 80)))
+    box(3.6, 0, 2.4, 0.15, 1.1, 1.1, material("park_sign", base=(30, 90, 200)))
+
+
+def _parking_garage(mt):
+    conc = material("garage_conc", base=(196, 194, 188))
+    dark = material("garage_dark", base=(60, 62, 66))
+    for lv in range(4):
+        z = lv * 2.9
+        box(0, 0, z, 14.5, 14.5, 0.35, conc)
+        if lv < 3:
+            box(0, 0, z + 0.35, 13.8, 13.8, 2.55, dark)
+        box(0, 7.1, z + 0.35, 14.5, 0.3, 1.0, conc)
+        box(0, -7.1, z + 0.35, 14.5, 0.3, 1.0, conc)
+        box(7.1, 0, z + 0.35, 0.3, 14.5, 1.0, conc)
+        box(-7.1, 0, z + 0.35, 0.3, 14.5, 1.0, conc)
+    box(0, 0, 11.6, 14.5, 14.5, 0.35, conc)
+    white = material("rw_white", base=(240, 240, 235))
+    for i in range(6):
+        for y in (-3.8, 3.8):
+            box(-6.0 + i * 2.4, y, 11.96, 0.08, 3.6, 0.02, white)
+    k = 0
+    for i in range(5):
+        for y in (-3.8, 3.8):
+            if (i * 2 + (y > 0)) % 3 != 1:
+                c0 = len(CAR_RGB)
+                body = CAR_RGB[k % c0]
+                box(-4.8 + i * 2.4, y, 11.95, 1.7, 3.6, 0.7, material("pcar_%d" % (k % c0), base=body))
+                box(-4.8 + i * 2.4, y - 0.2, 12.65, 1.5, 1.8, 0.5, material("pcar_glass", base=(50, 70, 90)))
+                k += 1
+    box(-6.0, 4.5, 11.95, 0.4, 0.4, 3.2, conc)
+    box(-6.0, 4.5, 14.6, 0.3, 3.2, 3.2, material("park_sign", base=(30, 90, 200)))
+    box(7.6, -3.5, 0, 1.6, 4.0, 3.0, material("garage_ramp", base=(170, 168, 160)))
+
+
 PLAN_SPRITES = {
     "townhall": (lambda mt: town_hall(0, 0, 0.0, mt), 2, 1.3),
     "police": (_police, 1, 1.4), "fire_station": (_fire, 1, 1.4), "school": (_school, 2, 1.2),
@@ -1388,6 +1451,7 @@ PLAN_SPRITES = {
     "tram_stop": (_tram_stop, 1, 1.2), "transit_depot": (_depot, 2, 1.2),
     "metro_station": (_metro, 1, 1.3), "train_station": (_train_station, 2, 1.3),
     "ferry_pier": (_pier, 2, 1.0), "airport": (_airport, 5, 1.0),
+    "parking_lot": (_parking_lot, 1, 1.0), "parking_garage": (_parking_garage, 2, 1.0),
 }
 
 
