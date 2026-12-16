@@ -12,6 +12,7 @@ const DIRS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), 
 const CATEGORIES: Array = [
 	["Yollar & Bölgeler", ["road", "zone_r", "zone_c", "zone_i", "dezone", "bulldoze"]],
 	["Hizmetler", ["b:police", "b:fire_station", "b:school", "b:hospital", "b:park", "b:university", "b:barracks"]],
+	["Ulaşım", ["road", "avenue", "b:tram_stop", "b:transit_depot", "b:metro_station", "b:train_station", "line:tram", "line:metro", "line:rail"]],
 	["Altyapı", ["b:coal_plant", "b:water_tower", "b:power_plant", "b:solar_farm", "b:harbor"]],
 	["Üretim", ["b:farm", "b:factory", "b:mega_factory", "b:arms_factory", "b:market", "b:bank", "b:finance_center", "b:research_lab", "b:data_center"]],
 ]
@@ -21,10 +22,15 @@ const TOOLS: Dictionary = {
 	"zone_c": ["Ticaret bölgesi", "Dükkân ve ofisler: altın üretir, iş sağlar.", "p_com1_0"],
 	"zone_i": ["Sanayi bölgesi", "Atölye ve fabrikalar: sanayi üretir ama çevresini kirletir.", "p_ind1_0"],
 	"dezone": ["Bölgeyi kaldır", "Seçilen alandaki bölgelemeyi ve bölge binalarını kaldırır.", ""],
+	"avenue": ["Bulvar", "Sürükleyerek sokakları bulvara çevir: 2,4 kat kapasite (kare başı 6 altın, İçten Yanmalı Motor).", ""],
+	"line:tram": ["Tramvay / otobüs hattı", "Durakları sırayla tıkla; sağ tık veya Enter ile hattı tamamla. Yollar üzerinden gider, depo gerekir.", "p_tram_stop"],
+	"line:metro": ["Metro hattı", "Metro istasyonlarını sırayla tıkla; yer altından gider, yollara yük bindirmez.", "p_metro_station"],
+	"line:rail": ["Banliyö hattı", "Garları sırayla tıkla; geniş kapsama ve sanayiye yük taşımacılığı.", "p_train_station"],
 	"bulldoze": ["Buldozer", "Yol, bina ve bölge binalarını yıkar (ana binalar ekonomiden de düşer).", ""],
 }
 const OVERLAYS: Array = [["", "Normal"], ["lv", "Arazi değeri"], ["pollution", "Kirlilik"], ["police", "Güvenlik"],
-	["fire", "İtfaiye"], ["health", "Sağlık"], ["education", "Eğitim"], ["park", "Park"]]
+	["fire", "İtfaiye"], ["health", "Sağlık"], ["education", "Eğitim"], ["park", "Park"],
+	["traffic", "Trafik"], ["transit", "Toplu taşıma"]]
 
 var city_id: int = -1
 var hud: Node
@@ -52,6 +58,9 @@ var _timer: float = 0.0
 var _selected_oid: int = 0
 var _sel_card: PanelContainer
 var _tex_cache: Dictionary = {}
+var _anim: Node2D
+var _line_draft: Array = []          # hat çizerken seçilen durak oid'leri
+const CAR_COLORS: Array[Color] = [Color("e5e7eb"), Color("1f2937"), Color("b91c1c"), Color("1d4ed8"), Color("ca8a04"), Color("166534")]
 
 
 func _ready() -> void:
@@ -65,6 +74,9 @@ func _ready() -> void:
 	_board = Node2D.new()
 	_board.draw.connect(_draw_board)
 	add_child(_board)
+	_anim = Node2D.new()
+	_anim.draw.connect(_draw_anim)
+	_board.add_child(_anim)
 	_objs = Node2D.new()
 	_objs.y_sort_enabled = true
 	_board.add_child(_objs)
@@ -157,8 +169,9 @@ func _draw_board() -> void:
 	var road_col: Color = Color("8a7458") if era == 0 else Color("3d4248")
 	var mark: Color = Color(0.9, 0.85, 0.6, 0.55) if era == 0 else Color(0.95, 0.85, 0.35, 0.8)
 	for t: Vector2i in p["roads"]:
-		_board.draw_colored_polygon(_diamond(t), road_col.darkened(0.25))
-		_board.draw_colored_polygon(_diamond(t, 0.07), road_col)
+		var av: bool = int(p["roads"][t]) >= 2
+		_board.draw_colored_polygon(_diamond(t), road_col.darkened(0.25) if not av else Color("9ca3af"))
+		_board.draw_colored_polygon(_diamond(t, 0.07 if not av else 0.04), road_col if not av else road_col.darkened(0.15))
 	for t: Vector2i in p["roads"]:
 		var c: Vector2 = _iso(Vector2(t) + Vector2(0.5, 0.5))
 		var any: bool = false
@@ -166,15 +179,26 @@ func _draw_board() -> void:
 			if p["roads"].has(t + d):
 				any = true
 				var e: Vector2 = _iso(Vector2(t) + Vector2(0.5, 0.5) + Vector2(d) * 0.5)
-				if era == 0:
+				if int(p["roads"][t]) >= 2:
+					_board.draw_line(c, e, Color(0.85, 0.85, 0.8, 0.9), 2.2)
+				elif era == 0:
 					_board.draw_line(c, e, mark, 1.0)
 				else:
 					_board.draw_dashed_line(c, e, mark, 1.4, 4.0)
 		if not any:
 			_board.draw_circle(c, 2.0, mark)
 	# Katman
-	if overlay != "":
+	if overlay == "traffic":
+		var tr: Dictionary = p.get("traffic", {})
+		for t: Vector2i in p["roads"]:
+			var cg: float = float(tr.get(t, 0.0))
+			var col: Color = Color(0.2, 0.85, 0.35).lerp(Color(1.0, 0.85, 0.1), clampf(cg / 0.8, 0.0, 1.0))
+			if cg > 0.8:
+				col = Color(1.0, 0.85, 0.1).lerp(Color(0.9, 0.1, 0.1), clampf((cg - 0.8) / 0.6, 0.0, 1.0))
+			_board.draw_colored_polygon(_diamond(t, 0.1), Color(col.r, col.g, col.b, 0.75))
+	elif overlay != "":
 		_draw_overlay(p)
+	_draw_lines(p)
 	# Önizleme
 	if not _preview.is_empty():
 		var pc: Color = Color(0.3, 1.0, 0.4, 0.45) if _preview_ok else Color(1.0, 0.3, 0.3, 0.45)
@@ -216,6 +240,8 @@ func _draw_overlay(p: Dictionary) -> void:
 			var sv: String = String(CityPlanner.pdef(String(o["id"])).get("service", ""))
 			if sv == overlay and o["done"]:
 				_draw_radius(o, Color(0.4, 0.8, 1.0, 0.9))
+			if overlay == "transit" and CityPlanner.pdef(String(o["id"])).has("transit"):
+				_draw_radius(o, CityPlanner.LINE_KINDS[CityPlanner.pdef(String(o["id"]))["transit"]]["color"])
 			continue
 		var col: Color = _overlay_color(o)
 		if col.a > 0.0:
@@ -227,6 +253,11 @@ func _overlay_color(o: Dictionary) -> Color:
 	if overlay == "" or o["kind"] != "z":
 		return Color(0, 0, 0, 0)
 	match overlay:
+		"traffic":
+			return Color(0, 0, 0, 0)
+		"transit":
+			var ts: float = float(o.get("ts", 0.0))
+			return Color(1.0, 0.3, 0.25) if ts <= 0.0 else Color(0.5, 0.8, 1.0).lerp(Color(0.2, 0.4, 1.0), ts)
 		"lv":
 			return Color(1.0, 0.3, 0.25).lerp(Color(0.3, 1.0, 0.45), float(o.get("lv", 0.0)))
 		"pollution":
@@ -317,6 +348,9 @@ func _build_hud() -> void:
 	var ovv: VBoxContainer = VBoxContainer.new()
 	ov.add_child(ovv)
 	UIKit.label(ovv, "BİLGİ KATMANI", 11, UIKit.DIM)
+	var ovg: GridContainer = GridContainer.new()
+	ovg.columns = 2
+	ovv.add_child(ovg)
 	var grp: ButtonGroup = ButtonGroup.new()
 	for o: Array in OVERLAYS:
 		var b: Button = Button.new()
@@ -330,7 +364,7 @@ func _build_hud() -> void:
 			overlay = key
 			_apply_tint()
 			_board.queue_redraw())
-		ovv.add_child(b)
+		ovg.add_child(b)
 	# Alt: araç çubuğu
 	var bar: PanelContainer = PanelContainer.new()
 	bar.add_theme_stylebox_override("panel", UITheme.box(Color(0.05, 0.07, 0.1, 0.95), 12, UITheme.BORDER, 1, 10, 8))
@@ -375,7 +409,7 @@ func _build_hud() -> void:
 	_sel_card.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
 	_sel_card.offset_left = -300
 	_sel_card.offset_right = -10
-	_sel_card.offset_top = 330
+	_sel_card.offset_top = 290
 	_sel_card.offset_bottom = -190
 	_sel_card.visible = false
 	add_child(_sel_card)
@@ -418,9 +452,23 @@ func _tool_tile(key: String) -> void:
 	else:
 		title = TOOLS[key][0]
 		tip = TOOLS[key][1]
-		sub = "2 altın/kare" if key == "road" else ("ücretsiz" if key.begins_with("zone") else "")
+		sub = { "road": "2 altın/kare", "avenue": "6 altın/kare" }.get(key, "ücretsiz" if key.begins_with("zone") else "")
 		icon_tex = _tex(String(TOOLS[key][2])) if TOOLS[key][2] != "" else null
 		check = func() -> String: return ""
+		if key == "avenue":
+			check = func() -> String:
+				return "" if TechManager.has(GameManager.PLAYER_ID, CityPlanner.AVENUE_TECH) else "Teknoloji: İçten Yanmalı Motor"
+		elif key.begins_with("line:"):
+			var lk: String = key.substr(5)
+			title = CityPlanner.line_name(lk) + " hattı"
+			sub = "%.2f altın/durak/ay" % float(CityPlanner.LINE_KINDS[lk]["stop_upkeep"])
+			check = func() -> String:
+				var pl: Dictionary = CityPlanner.plan_of(city_id)
+				var n: int = 0
+				for oid: int in pl.get("objs", {}):
+					if CityPlanner.stop_kind(pl, oid) == lk:
+						n += 1
+				return "" if n >= 2 else "Önce 2 durak kur"
 	var b: Button = Button.new()
 	b.custom_minimum_size = Vector2(124, 78)
 	b.toggle_mode = true
@@ -442,7 +490,7 @@ func _tool_tile(key: String) -> void:
 	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(ic)
 	if icon_tex == null:
-		var sym: Label = UIKit.label(v, { "road": "═", "dezone": "▢", "bulldoze": "⛏" }.get(key, "•"), 20)
+		var sym: Label = UIKit.label(v, { "road": "═", "avenue": "☰", "dezone": "▢", "bulldoze": "⛏" }.get(key, "•"), 20)
 		sym.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		ic.queue_free()
 	var t: Label = UIKit.label(v, title, 12)
@@ -460,6 +508,9 @@ func _tool_tile(key: String) -> void:
 
 func _set_tool(t: String) -> void:
 	tool = t
+	_line_draft.clear()
+	if t.begins_with("line:") or (t == "" and _selected_oid == 0):
+		_show_lines()
 	_preview.clear()
 	_drag_from = Vector2i(-1, -1)
 	_ghost.visible = false
@@ -504,6 +555,12 @@ func _refresh_stats() -> void:
 	UIKit.bar_row(_stats_box, "Mutluluk", s["happiness"], UIKit.GOOD if s["happiness"] >= 0.45 else UIKit.BAD,
 		"%d%%  (istikrar %+.1f)" % [roundi(s["happiness"] * 100.0), s["stability"]])
 	UIKit.bar_row(_stats_box, "Arazi değeri", s["lv"], Color("a78bfa"), "%d%%" % roundi(s["lv"] * 100.0))
+	var tr: float = float(s.get("traffic", 0.0))
+	UIKit.bar_row(_stats_box, "Trafik", clampf(tr / 1.5, 0.0, 1.0),
+		UIKit.GOOD if tr < 0.7 else (UIKit.WARN if tr < 1.0 else UIKit.BAD),
+		"%s  (%d tıkalı yol)" % ["akıcı" if tr < 0.7 else ("yoğun" if tr < 1.0 else "SIKIŞIK"), int(s.get("jammed", 0))])
+	UIKit.bar_row(_stats_box, "Toplu taşıma", float(s.get("transit_share", 0.0)), Color("38bdf8"),
+		"%d%% yolculuk  •  %sK yolcu" % [roundi(float(s.get("transit_share", 0.0)) * 100.0), UIKit.fmt(float(s.get("riders", 0.0)) / 1000.0)])
 	UIKit.kv(_stats_box, "Hizmet bakımı", "−%.1f altın/ay" % s["upkeep"], UIKit.BAD)
 	UIKit.label(_stats_box, "TALEP", 11, UIKit.DIM)
 	for z: Array in [["r", "Konut"], ["c", "Ticaret"], ["i", "Sanayi"]]:
@@ -564,6 +621,16 @@ func _show_selected() -> void:
 				UIKit.kv(_info_box, "Elektrik", "%+d MW" % int(d["power"]))
 		else:
 			UIKit.hint(_info_box, "Şehrin merkezi. Küçük bir jeneratör ve su deposu var (+4 MW, +4 su).")
+	var sk: String = CityPlanner.stop_kind(p, _selected_oid)
+	if sk != "":
+		var any: bool = false
+		for i: int in p.get("lines", []).size():
+			var ln: Dictionary = p["lines"][i]
+			if (ln["stops"] as Array).has(_selected_oid):
+				_line_row(i, ln)
+				any = true
+		if not any:
+			UIKit.hint(_info_box, "Bu durak henüz bir hatta değil. Ulaşım sekmesinden hat aracını seçip durakları sırayla tıkla.")
 	if o["id"] != "townhall":
 		UIKit.button(_info_box, "Yık", func() -> String:
 			CityPlanner.bulldoze(city_id, [o["pos"]] as Array[Vector2i])
@@ -596,7 +663,9 @@ func _on_input(ev: InputEvent) -> void:
 		elif mb.button_index == MOUSE_BUTTON_MIDDLE:
 			_panning = mb.pressed
 		elif mb.button_index == MOUSE_BUTTON_RIGHT:
-			if mb.pressed and tool != "":
+			if mb.pressed and tool.begins_with("line:") and _line_draft.size() >= 2:
+				_finish_line()
+			elif mb.pressed and tool != "":
 				_set_tool("")
 			else:
 				_panning = mb.pressed
@@ -605,12 +674,14 @@ func _on_input(ev: InputEvent) -> void:
 			if mb.pressed:
 				if tool == "":
 					_select_at(t)
+				elif tool.begins_with("line:"):
+					_line_click(t)
 				elif tool.begins_with("b:"):
 					_apply(t, t)
 				else:
 					_drag_from = t
 					_update_preview()
-			elif _drag_from.x > -1000 and tool != "" and not tool.begins_with("b:") and _drag_from != Vector2i(-1, -1):
+			elif tool != "" and not tool.begins_with("b:") and not tool.begins_with("line:") and _drag_from != Vector2i(-1, -1):
 				_apply(_drag_from, t)
 				_drag_from = Vector2i(-1, -1)
 				_update_preview()
@@ -620,8 +691,16 @@ func _on_input(ev: InputEvent) -> void:
 func _unhandled_key_input(ev: InputEvent) -> void:
 	if not visible or not (ev is InputEventKey and ev.pressed):
 		return
+	if (ev.keycode == KEY_ENTER or ev.keycode == KEY_KP_ENTER) and tool.begins_with("line:"):
+		_finish_line()
+		get_viewport().set_input_as_handled()
+		return
 	if ev.keycode == KEY_ESCAPE:
-		if tool != "":
+		if not _line_draft.is_empty():
+			_line_draft.clear()
+			_update_preview()
+			_board.queue_redraw()
+		elif tool != "":
 			_set_tool("")
 		else:
 			close()
@@ -632,7 +711,7 @@ func _select_at(t: Vector2i) -> void:
 	var p: Dictionary = CityPlanner.plan_of(city_id)
 	_selected_oid = int(p["occ"].get(t, 0))
 	if _selected_oid == 0:
-		_sel_card.visible = false
+		_show_lines()
 	else:
 		_show_selected()
 
@@ -656,8 +735,20 @@ func _update_preview() -> void:
 		_ghost.visible = true
 		_ghost.modulate = Color(1, 1, 1, 0.6) if _preview_ok else Color(1, 0.5, 0.5, 0.5)
 		return
+	if tool.begins_with("line:"):
+		_tip.text = "%s: %d durak seçildi%s" % [TOOLS[tool][0], _line_draft.size(),
+			" — sağ tık/Enter ile tamamla" if _line_draft.size() >= 2 else " — durak tıkla"]
+		return
 	var a: Vector2i = _drag_from if _drag_from != Vector2i(-1, -1) else _hover
-	if tool == "road":
+	if tool == "avenue":
+		_preview = CityPlanner.road_path(a, _hover)
+		var n2: int = 0
+		for t: Vector2i in _preview:
+			if p["roads"].has(t) and int(p["roads"][t]) < 2:
+				n2 += 1
+		_tip.text = "Bulvar: %d kare • %d altın" % [n2, roundi(n2 * CityPlanner.AVENUE_COST)]
+		_preview_ok = n2 > 0 and EconomyManager.can_afford(GameManager.PLAYER_ID, { "gold": n2 * CityPlanner.AVENUE_COST })
+	elif tool == "road":
 		_preview = CityPlanner.road_path(a, _hover)
 		var n: int = 0
 		for t: Vector2i in _preview:
@@ -675,6 +766,8 @@ func _apply(a: Vector2i, b: Vector2i) -> void:
 	match tool:
 		"road":
 			err = CityPlanner.build_roads(city_id, CityPlanner.road_path(a, b))
+		"avenue":
+			err = CityPlanner.upgrade_roads(city_id, CityPlanner.road_path(a, b))
 		"zone_r", "zone_c", "zone_i":
 			if CityPlanner.zone(city_id, CityPlanner.rect_tiles(a, b), tool.substr(5)) == 0:
 				err = "Bölgelenecek uygun kare yok (yola en fazla 3 kare uzak, boş alan)"
@@ -704,8 +797,226 @@ func _process(delta: float) -> void:
 	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
 		pan.y -= 1
 	_board.position += pan * 700.0 * delta
+	_anim.queue_redraw()
 	_timer += delta
 	if _timer > 0.6:
 		_timer = 0.0
 		_refresh_stats()
 		UIKit.refresh_tiles(_tiles)
+
+
+# --- Toplu taşıma -------------------------------------------------------------------------
+
+func _line_click(t: Vector2i) -> void:
+	var p: Dictionary = CityPlanner.plan_of(city_id)
+	var oid: int = int(p["occ"].get(t, 0))
+	var kind: String = tool.substr(5)
+	if oid == 0 or CityPlanner.stop_kind(p, oid) != kind:
+		GameManager.notify("Bir %s durağı/istasyonu tıkla" % CityPlanner.line_name(kind).to_lower(), "bad")
+		return
+	if not _line_draft.is_empty() and _line_draft[-1] == oid:
+		_line_draft.pop_back()
+	elif _line_draft.has(oid):
+		GameManager.notify("Bu durak zaten hatta", "bad")
+	else:
+		_line_draft.append(oid)
+	_update_preview()
+	_show_lines()
+
+
+func _finish_line() -> void:
+	var err: String = CityPlanner.add_line(city_id, tool.substr(5), _line_draft)
+	if err != "":
+		GameManager.notify(err, "bad")
+		return
+	GameManager.notify("Yeni hat açıldı (%d durak)." % _line_draft.size(), "good")
+	_line_draft.clear()
+	_update_preview()
+	_show_lines()
+	_board.queue_redraw()
+
+
+func _line_row(i: int, ln: Dictionary) -> void:
+	var col: Color = CityPlanner.LINE_COLORS[int(ln["color"]) % CityPlanner.LINE_COLORS.size()]
+	var h: HBoxContainer = HBoxContainer.new()
+	h.add_theme_constant_override("separation", 6)
+	_info_box.add_child(h)
+	var sw: ColorRect = ColorRect.new()
+	sw.color = col
+	sw.custom_minimum_size = Vector2(10, 10)
+	sw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(sw)
+	var v: VBoxContainer = VBoxContainer.new()
+	v.add_theme_constant_override("separation", 0)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(v)
+	UIKit.label(v, "%s  •  %d durak" % [ln["name"], (ln["stops"] as Array).size()], 13, col)
+	var prob: String = CityPlanner.line_problem(city_id, ln)
+	UIKit.label(v, "Çalışıyor" if prob == "" else prob, 11, UIKit.GOOD if prob == "" else UIKit.BAD)
+	UIKit.button(h, "Sil", func() -> String:
+		CityPlanner.remove_line(city_id, i)
+		_show_lines()
+		return "", "Hattı kaldır")
+
+
+func _show_lines() -> void:
+	var p: Dictionary = CityPlanner.plan_of(city_id)
+	if p.is_empty() or _info_box == null:
+		return
+	var lines: Array = p.get("lines", [])
+	if lines.is_empty() and not tool.begins_with("line:"):
+		_sel_card.visible = false
+		return
+	UIKit.clear(_info_box)
+	_sel_card.visible = true
+	UIKit.label(_info_box, "TOPLU TAŞIMA HATLARI", 12, UIKit.DIM)
+	for i: int in lines.size():
+		_line_row(i, lines[i])
+	if tool.begins_with("line:"):
+		UIKit.hint(_info_box, "Durakları sırayla tıkla (son durağa tekrar tıklamak geri alır). Sağ tık veya Enter: hattı tamamla. Esc: seçimi temizle.")
+		if _line_draft.size() >= 2:
+			UIKit.button(_info_box, "✔ Hattı tamamla (%d durak)" % _line_draft.size(), func() -> String:
+				_finish_line()
+				return "")
+
+
+func _line_color(ln: Dictionary) -> Color:
+	return CityPlanner.LINE_COLORS[int(ln["color"]) % CityPlanner.LINE_COLORS.size()]
+
+
+## Hat güzergâhları ve durak işaretleri (zemin katmanı).
+func _draw_lines(p: Dictionary) -> void:
+	for ln: Dictionary in p.get("lines", []):
+		var pts: Array = ln.get("path", [])
+		if pts.size() < 2:
+			continue
+		var col: Color = _line_color(ln)
+		var active: bool = CityPlanner.line_active(p, ln)
+		if not active:
+			col = col.darkened(0.45)
+		var poly: PackedVector2Array = []
+		for q: Vector2 in pts:
+			poly.append(_iso(q))
+		match String(ln["kind"]):
+			"metro":
+				for i: int in poly.size() - 1:
+					_board.draw_dashed_line(poly[i], poly[i + 1], Color(col.r, col.g, col.b, 0.85), 4.0, 10.0)
+			"rail":
+				_board.draw_polyline(poly, Color("4b3a2a"), 7.0)
+				_board.draw_polyline(poly, Color("c0c4c8"), 3.0)
+				for i: int in poly.size() - 1:
+					_board.draw_dashed_line(poly[i], poly[i + 1], Color("3f2d1e"), 7.0, 3.0)
+				_board.draw_polyline(poly, Color(col.r, col.g, col.b, 0.8), 1.5)
+			_:
+				_board.draw_polyline(poly, Color(col.r, col.g, col.b, 0.8), 3.0)
+		for soid: int in ln["stops"]:
+			if p["objs"].has(soid):
+				var o: Dictionary = p["objs"][soid]
+				var c: Vector2 = _iso(Vector2(o["pos"]) + Vector2(o["size"], o["size"]) * 0.5)
+				_board.draw_circle(c, 7.0, Color.WHITE)
+				_board.draw_circle(c, 5.0, col)
+	# Çizilmekte olan hat
+	if tool.begins_with("line:") and not _line_draft.is_empty():
+		var col2: Color = Color("fde047")
+		var prev: Vector2 = Vector2.ZERO
+		for i: int in _line_draft.size():
+			var o: Dictionary = p["objs"].get(_line_draft[i], {})
+			if o.is_empty():
+				continue
+			var c: Vector2 = _iso(Vector2(o["pos"]) + Vector2(o["size"], o["size"]) * 0.5)
+			if i > 0:
+				_board.draw_line(prev, c, col2, 3.0)
+			_board.draw_circle(c, 8.0, col2)
+			prev = c
+		if CityPlanner.in_grid(_hover):
+			_board.draw_dashed_line(prev, _iso(Vector2(_hover) + Vector2(0.5, 0.5)), Color(col2.r, col2.g, col2.b, 0.6), 2.0, 6.0)
+
+
+## Hareketli araçlar: hatlardaki tramvay/otobüs, metro ve trenler; yollardaki arabalar.
+func _draw_anim() -> void:
+	var p: Dictionary = CityPlanner.plan_of(city_id)
+	if p.is_empty():
+		return
+	var time: float = Time.get_ticks_msec() / 1000.0
+	var era: int = TechManager.get_era_index()
+	# Arabalar (trafik yoğunluğuna göre)
+	var tr: Dictionary = p.get("traffic", {})
+	for t: Vector2i in tr:
+		var cg: float = float(tr[t])
+		if cg < 0.12:
+			continue
+		var axis_x: bool = p["roads"].has(t + Vector2i(1, 0)) or p["roads"].has(t + Vector2i(-1, 0))
+		var dir: Vector2 = Vector2(1, 0) if axis_x else Vector2(0, 1)
+		var side: Vector2 = Vector2(0, 1) if axis_x else Vector2(1, 0)
+		var n: int = mini(4, 1 + int(cg * 2.5))
+		var speed: float = 0.6 / (1.0 + cg * cg * 2.0)
+		var h: int = hash(t)
+		for k: int in n:
+			var lane: float = 1.0 if k % 2 == 0 else -1.0
+			var f: float = fposmod(time * speed * lane + float((h >> (k * 3)) & 63) / 63.0 + k * 0.37, 1.0)
+			var pos: Vector2 = Vector2(t) + Vector2(0.5, 0.5) + dir * (f - 0.5) + side * 0.17 * lane
+			if era == 0 and k % 3 == 2:
+				_vehicle(pos, dir, 0.22, 0.12, Color("6b4f2e"), 3.0)   # at arabası
+			else:
+				_vehicle(pos, dir, 0.24, 0.13, CAR_COLORS[(h + k) % CAR_COLORS.size()], 4.0)
+	# Hat araçları
+	for ln: Dictionary in p.get("lines", []):
+		if not CityPlanner.line_active(p, ln):
+			continue
+		var pts: Array = ln.get("path", [])
+		if pts.size() < 2:
+			continue
+		var cum: Array[float] = [0.0]
+		for i: int in range(1, pts.size()):
+			cum.append(cum[-1] + (pts[i] as Vector2).distance_to(pts[i - 1]))
+		var total: float = cum[-1]
+		if total <= 0.01:
+			continue
+		var kind: String = ln["kind"]
+		var col: Color = _line_color(ln)
+		var nveh: int = clampi(int(total / 7.0) + 1, 1, 6)
+		var spd: float = { "tram": 1.2, "metro": 3.0, "rail": 2.4 }[kind]
+		for k: int in nveh:
+			var d: float = fposmod(time * spd + total * 2.0 * k / nveh, total * 2.0)
+			var fwd: bool = d <= total
+			var x: float = d if fwd else total * 2.0 - d
+			var cars: int = 1 if kind == "tram" else 3
+			for car: int in cars:
+				var xx: float = clampf(x - car * 0.55 * (1.0 if fwd else -1.0), 0.0, total)
+				var seg: int = 1
+				while seg < cum.size() - 1 and cum[seg] < xx:
+					seg += 1
+				var a: Vector2 = pts[seg - 1]
+				var b: Vector2 = pts[seg]
+				var sl: float = maxf(0.001, cum[seg] - cum[seg - 1])
+				var pos: Vector2 = a.lerp(b, clampf((xx - cum[seg - 1]) / sl, 0.0, 1.0))
+				var dv: Vector2 = (b - a).normalized()
+				match kind:
+					"metro":
+						_vehicle(pos, dv, 0.5, 0.2, Color(col.r, col.g, col.b, 0.55), 3.0)
+					"rail":
+						_vehicle(pos, dv, 0.5, 0.22, Color("e5e7eb") if car > 0 else col, 6.0)
+					_:
+						if era >= 1:
+							_vehicle(pos + Vector2(-dv.y, dv.x) * 0.1, dv, 0.45, 0.2, col, 7.0)   # otobüs
+						else:
+							_vehicle(pos, dv, 0.55, 0.2, Color("d6b25e").lerp(col, 0.4), 7.0)   # tramvay
+
+
+## İzometrik küçük kutu: zemin konumu (kare), yön, uzunluk/genişlik (kare), yükseklik (px).
+func _vehicle(pos: Vector2, dir: Vector2, length: float, width: float, col: Color, height: float) -> void:
+	var f: Vector2 = dir * length * 0.5
+	var s: Vector2 = Vector2(-dir.y, dir.x) * width * 0.5
+	var base: PackedVector2Array = [_iso(pos - f - s), _iso(pos + f - s), _iso(pos + f + s), _iso(pos - f + s)]
+	var up: Vector2 = Vector2(0, -height)
+	var top: PackedVector2Array = []
+	for q: Vector2 in base:
+		top.append(q + up)
+	_anim.draw_colored_polygon(base, Color(0, 0, 0, 0.25 * col.a))
+	# Yan yüzler (ekrana bakan iki yüz)
+	for i: int in 4:
+		var a: Vector2 = base[i]
+		var b: Vector2 = base[(i + 1) % 4]
+		if (a.y + b.y) * 0.5 >= _iso(pos).y - 0.01:
+			_anim.draw_colored_polygon(PackedVector2Array([a, b, b + up, a + up]), col.darkened(0.3))
+	_anim.draw_colored_polygon(top, col.lightened(0.1))

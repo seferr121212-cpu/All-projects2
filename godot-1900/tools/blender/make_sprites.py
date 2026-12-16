@@ -1275,10 +1275,65 @@ def _solar_plan(mt):
     box(8.2, 8.0, 0, 2.4, 2.0, 2.2, mt["white"])
 
 
+def _tram_stop(mt):
+    pole = material("stop_pole", base=(70, 74, 80))
+    glass = material("stop_glass", base=(170, 200, 215))
+    box(0.0, 0.6, 0, 3.2, 0.12, 2.2, glass)
+    for x in (-1.5, 1.5):
+        box(x, 0.0, 0, 0.12, 1.3, 2.3, pole)
+    box(0.0, 0.0, 2.3, 3.6, 1.6, 0.12, material("stop_roof", base=(200, 150, 40)))
+    box(0.0, -0.1, 0.35, 2.4, 0.4, 0.45, mt["wood"] if "wood" in mt else pole)
+    box(2.4, -0.8, 0, 0.1, 0.1, 2.8, pole)
+    box(2.4, -0.8, 2.6, 0.7, 0.08, 0.7, material("stop_sign", base=(240, 190, 30)))
+    box(-2.0, -2.2, 0, 5.5, 1.6, 0.05, material("stop_curb", base=(150, 150, 145)))
+
+
+def _depot(mt):
+    brick = mt["brick_house"]
+    for k in range(3):
+        y = -4.5 + k * 4.5
+        box(0, y, 0, 13.0, 4.2, 4.2, brick)
+        gable(0, y, 4.2, 13.0, 4.2, 1.6, mt["metal"])
+        box(6.55, y, 0, 0.1, 2.8, 3.4, material("depot_door", base=(40, 60, 45)))
+    rail = material("depot_rail", base=(120, 120, 125))
+    for k in range(3):
+        for dy in (-0.7, 0.7):
+            box(9.0, -4.5 + k * 4.5 + dy, 0, 5.0, 0.15, 0.08, rail)
+
+
+def _metro(mt):
+    stone = material("metro_stone", base=(190, 186, 178))
+    box(0, 0, 0, 5.6, 5.6, 0.3, stone)
+    box(0, 1.2, 0, 3.4, 2.4, 3.2, material("metro_hall", base=(215, 218, 222), windows=((60, 90, 120), 1.6, 1.6, 0.6), roof=(90, 95, 100)))
+    box(0, -1.4, 0.3, 2.2, 1.6, 0.05, material("metro_stairs", base=(40, 40, 44)))
+    for x in (-1.15, 1.15):
+        box(x, -1.4, 0.3, 0.12, 1.6, 0.9, stone)
+    box(2.2, -2.2, 0, 0.14, 0.14, 3.4, material("stop_pole", base=(70, 74, 80)))
+    cyl(2.2, -2.2, 3.4, 0.45, 0.6, material("metro_sign", base=(200, 40, 40)), 16)
+
+
+def _train_station(mt):
+    hall = material("station_hall", base=(205, 180, 140), windows=((60, 70, 90), 1.8, 2.2, 0.6), roof=(110, 60, 45))
+    box(-3.0, 0, 0, 7.0, 12.0, 5.0, hall)
+    gable(-3.0, 0, 5.0, 7.0, 12.0, 2.0, material("station_roof", base=(110, 60, 45)))
+    box(-3.0, 0, 7.0, 1.2, 1.2, 2.5, hall)
+    cyl(-3.6, 0, 8.2, 0.6, 0.15, material("station_clock", base=(245, 245, 235)), 16)
+    plat = material("platform", base=(160, 158, 150))
+    box(3.0, 0, 0, 3.0, 14.0, 0.6, plat)
+    for y in (-5.5, -2.0, 1.5, 5.0):
+        box(3.0, y, 0.6, 0.15, 0.15, 2.6, material("stop_pole", base=(70, 74, 80)))
+    box(3.0, 0, 3.2, 3.6, 14.4, 0.15, mt["metal"])
+    rail = material("depot_rail", base=(120, 120, 125))
+    for x in (5.6, 6.8):
+        box(x, 0, 0, 0.15, 15.5, 0.1, rail)
+
+
 PLAN_SPRITES = {
     "townhall": (lambda mt: town_hall(0, 0, 0.0, mt), 2, 1.3),
     "police": (_police, 1, 1.4), "fire_station": (_fire, 1, 1.4), "school": (_school, 2, 1.2),
     "park": (_park, 1, 1.2), "water_tower": (_water_tower, 1, 2.0), "coal_plant": (_coal, 2, 1.6),
+    "tram_stop": (_tram_stop, 1, 1.2), "transit_depot": (_depot, 2, 1.2),
+    "metro_station": (_metro, 1, 1.3), "train_station": (_train_station, 2, 1.3),
 }
 
 

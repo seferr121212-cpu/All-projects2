@@ -67,6 +67,15 @@ Kendi şehirlerinin her biri 48×48 karelik bir plan ızgarasıdır. Şehir pane
 - Konut kapasitesi nüfus tavanıdır; ticaret altın, sanayi bölgesi sanayi üretir. Hizmet bakımı bütçede "Şehir hizmetleri" kalemidir.
 - Bilgi katmanları: arazi değeri, kirlilik ve her hizmetin kapsaması. Ele geçirilen şehirler otomatik bir planla gelir.
 
+### Ulaşım ve toplu taşıma
+- **Trafik**: her bölge binası yolculuk üretir; yolculuklar yakın yollara dağılır ve her yol karesinin yükü kapasitesiyle karşılaştırılır. Sıkışık yollar arazi değerini, ticaret/sanayi verimini ve istikrarı düşürür. Yollarda trafik yoğunluğuna göre hareket eden arabalar (1900'de at arabaları da) görünür.
+- **Bulvar** (İçten Yanmalı Motor): sokağı 2,3 kat kapasiteli geniş yola çevirir (kare başı 6 altın).
+- **Tramvay / otobüs hattı**: duraklar + en az bir **Toplu Taşıma Deposu**; araçlar yollar üzerinden gider (1. Dünya Savaşı çağından sonra otobüs). Yolculukların ~%32'sini taşır.
+- **Metro** (Seri Üretim): istasyonlar yer altından bağlanır, yollara yük bindirmez, ~%58 pay.
+- **Banliyö treni** (Demiryolları): geniş kapsamalı garlar; sanayinin kamyon trafiğini de yarıya indirir.
+- Hat aracıyla durakları sırayla tıkla, sağ tık / Enter ile hattı tamamla. Hat listesi sağdaki kartta (durum: çalışıyor / depo gerekli / yol bağlantısı yok), her hat silinebilir. Durak başına aylık bakım ödenir.
+- Bilgi katmanları: **Trafik** (yeşil → kırmızı) ve **Toplu taşıma** (durak kapsaması, yolculukların taşınma payı).
+
 ## Ses ve içerik
 - `autoloads/AudioManager.gd`: ses dosyası kullanmadan kodla üretilen efektler ve çağa göre değişen döngüsel müzik. **M** tuşu sesi kapatır/açar.
 - Yeni birimler: Topçu, Mekanize Piyade, Füze Bataryası. Yeni binalar: Liman, Banka, Hastane, Silah Fabrikası. Yeni teknoloji: Topçu Birlikleri.

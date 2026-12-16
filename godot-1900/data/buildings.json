@@ -428,5 +428,89 @@
    "upkeep": 0.15
   },
   "civic": true
+ },
+ "tram_stop": {
+  "name": "Tramvay / Otobüs Durağı",
+  "cost": {
+   "industry": 5,
+   "gold": 10
+  },
+  "months": 1,
+  "effects": {},
+  "requires_tech": "",
+  "description": "Tramvay (motorlu çağda otobüs) hattı durağı. Çevresindeki binaların yolculuklarının bir kısmını toplu taşımaya aktarır. Hattın çalışması için depo gerekir.",
+  "plan": {
+   "size": 1,
+   "power": 0,
+   "water": 0,
+   "jobs": 20,
+   "transit": "tram",
+   "radius": 5,
+   "upkeep": 0.1
+  },
+  "civic": true
+ },
+ "transit_depot": {
+  "name": "Toplu Taşıma Deposu",
+  "cost": {
+   "industry": 30,
+   "gold": 40
+  },
+  "months": 2,
+  "effects": {},
+  "requires_tech": "",
+  "description": "Tramvay ve otobüs hatlarının araç deposu. Şehirde en az bir depo yoksa yüzey hatları çalışmaz.",
+  "plan": {
+   "size": 2,
+   "power": -2,
+   "water": -1,
+   "jobs": 400,
+   "upkeep": 0.6
+  },
+  "civic": true
+ },
+ "metro_station": {
+  "name": "Metro İstasyonu",
+  "cost": {
+   "industry": 60,
+   "gold": 80
+  },
+  "months": 4,
+  "effects": {},
+  "requires_tech": "mass_production",
+  "description": "Yer altı hattı istasyonu: yollara yük bindirmez, geniş alanda yolcuların yarısından fazlasını taşır.",
+  "plan": {
+   "size": 1,
+   "power": -3,
+   "water": 0,
+   "jobs": 150,
+   "transit": "metro",
+   "radius": 7,
+   "upkeep": 0.3
+  },
+  "civic": true
+ },
+ "train_station": {
+  "name": "Banliyö Garı",
+  "cost": {
+   "industry": 50,
+   "gold": 60
+  },
+  "months": 3,
+  "effects": {
+   "gold": 0.3
+  },
+  "requires_tech": "railways",
+  "description": "Banliyö treni garı: geniş kapsama, sanayiye yük taşımacılığı da yapar (sanayi trafiğini azaltır).",
+  "plan": {
+   "size": 2,
+   "power": -2,
+   "water": -1,
+   "jobs": 300,
+   "transit": "rail",
+   "radius": 9,
+   "upkeep": 0.6
+  },
+  "civic": true
  }
 }
