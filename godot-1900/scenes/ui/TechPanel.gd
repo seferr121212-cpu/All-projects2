@@ -111,7 +111,13 @@ func _tech_card(parent: Node, p: int, t: Dictionary, sci: float) -> void:
 	for bid: String in t.get("unlock_buildings", []):
 		UIKit.badge_icon(unlocks, "b_" + bid, 1, "Bina: " + String(GameManager.buildings[bid]["name"]), 38)
 	for uid: String in t.get("unlock_units", []):
-		UIKit.badge_icon(unlocks, "unit_" + uid, 1, "Birlik: " + String(GameManager.units[uid]["name"]), 38)
+		if not GameManager.units[uid].get("hidden", false):
+			UIKit.badge_icon(unlocks, "unit_" + uid, 1, "Birlik: " + String(GameManager.units[uid]["name"]), 38)
+	for aid: String in GameManager.aircraft:
+		if GameManager.aircraft[aid]["requires_tech"] == t["id"]:
+			UIKit.badge_icon(unlocks, "a_" + aid, 1, "Uçak: " + String(GameManager.aircraft[aid]["name"]), 38)
+	if t["id"] == "aviation":
+		UIKit.badge_icon(unlocks, "a_base", 1, "Hava üssü", 38)
 	for sid: String in t.get("unlock_ships", []):
 		UIKit.badge_icon(unlocks, "ship_" + sid, 1, "Gemi: " + String(GameManager.ships[sid]["name"]), 38)
 	if not t["requires"].is_empty():

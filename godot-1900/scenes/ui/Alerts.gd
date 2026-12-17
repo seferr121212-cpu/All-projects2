@@ -48,6 +48,11 @@ func _collect() -> Array:
 	if not wars.is_empty():
 		var names: Array = wars.map(func(f: int) -> String: return DiplomacyManager.get_faction_name(f))
 		out.append(["⚔", "Savaştasın: " + ", ".join(names), Color("f87171"), "Ordu & Donanma panelinden harekât ve sınır birliklerini yönet", _panel.bind("military")])
+	for cid: int in AirManager.bombed:
+		if int(EconomyManager.cities[cid]["owner"]) == p:
+			out.append(["💣", "%s bombalanıyor" % EconomyManager.cities[cid]["name"], Color("f87171"),
+				"%s bombardıman yapıyor. Avcılarını bu sahaya Önleme görevine gönder, Hava Savunma tahkimatı kur." % DiplomacyManager.get_faction_name(int(AirManager.bombed[cid]["by"])),
+				_panel.bind("air")])
 	if NavalManager.is_blockaded(p):
 		out.append(["⚓", "Limanların abluka altında", Color("fb923c"), "Kıyı şehirlerinde altın ve gıda düştü. Donanma kur ya da barış yap.", _panel.bind("military")])
 	if float(rates.get("gold", 0.0)) < 0.0:

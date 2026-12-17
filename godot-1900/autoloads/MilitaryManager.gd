@@ -214,6 +214,8 @@ func can_train(city_id: int, uid: String) -> String:
 	var c: Dictionary = EconomyManager.cities.get(city_id, {})
 	if c.is_empty() or not GameManager.units.has(uid):
 		return "Geçersiz"
+	if GameManager.units[uid].get("hidden", false):
+		return "Hava Kuvvetleri panelinden üretilir"
 	var f: int = c["owner"]
 	if not TechManager.is_unit_unlocked(f, uid):
 		return "Teknoloji gerekli"
@@ -415,6 +417,9 @@ func _battle(a: Dictionary, t: Dictionary) -> void:
 	if a.get("landing", false):
 		att *= NavalManager.landing_mult(att_f)
 	var defense: float = city_defense(t["id"]) * _rng.randf_range(0.9, 1.1)
+	# Hava: üstünlük ve yakın hava desteği
+	att *= AirManager.ground_mult(att_f, t["id"])
+	defense *= AirManager.ground_mult(def_f, t["id"])
 	var involves_player: bool = att_f == GameManager.PLAYER_ID or def_f == GameManager.PLAYER_ID
 	if att > defense:
 		var survivors: Dictionary = _scale(a["units"], clampf(1.0 - defense / att, 0.25, 1.0))

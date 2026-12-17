@@ -673,8 +673,8 @@ func _border_battle(a: Dictionary, pid: int, f: int, g: int, detected: bool) -> 
 			+ MilitaryManager.power_attack(air, f) * maxf(0.2, 1.0 - 0.15 * aa)
 	if a.get("landing", false):
 		att *= NavalManager.landing_mult(f)
-	att *= _rng.randf_range(0.9, 1.1)
-	defense *= _rng.randf_range(0.9, 1.1)
+	att *= _rng.randf_range(0.9, 1.1) * AirManager.ground_mult(f, int(provinces[pid]["city"]))
+	defense *= _rng.randf_range(0.9, 1.1) * AirManager.ground_mult(g, int(provinces[pid]["city"]))
 	var p: int = GameManager.PLAYER_ID
 	var involves: bool = f == p or g == p
 	var pname: String = provinces[pid]["name"]

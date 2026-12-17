@@ -151,7 +151,7 @@
      "unlock_units": [
       "aircraft"
      ],
-     "description": "Savaş uçağı",
+     "description": "Hava üssü, avcı ve pike bombardıman",
      "category": "military",
      "unlock_ships": []
     },
@@ -223,7 +223,7 @@
      "unlock_ships": [
       "carrier"
      ],
-     "description": "Uçak gemisi inşa edilebilir",
+     "description": "Uçak gemisi ve torpido uçağı",
      "category": "naval"
     },
     {
@@ -256,6 +256,36 @@
      "unlock_units": [],
      "description": "Ordu ve donanma bakımı −%25",
      "category": "military"
+    },
+    {
+     "id": "strategic_bombing",
+     "name": "Stratejik Bombardıman",
+     "cost": 420,
+     "requires": [
+      "aviation"
+     ],
+     "effects": {},
+     "unlock_buildings": [],
+     "unlock_units": [],
+     "description": "Ağır bombardıman uçağı",
+     "category": "military",
+     "unlock_ships": []
+    },
+    {
+     "id": "radar",
+     "name": "Radar",
+     "cost": 380,
+     "requires": [
+      "radio"
+     ],
+     "effects": {
+      "air_def_mult": 0.3
+     },
+     "unlock_buildings": [],
+     "unlock_units": [],
+     "description": "Önleme ve hava savunması +%30",
+     "category": "science",
+     "unlock_ships": []
     }
    ]
   },
@@ -378,6 +408,37 @@
      "unlock_units": [],
      "description": "Filonun denizaltı avlama gücü +%60",
      "category": "naval"
+    },
+    {
+     "id": "jet_engine",
+     "name": "Jet Motoru",
+     "cost": 780,
+     "requires": [
+      "aviation",
+      "mass_production"
+     ],
+     "effects": {
+      "air_mult": 0.1
+     },
+     "unlock_buildings": [],
+     "unlock_units": [],
+     "description": "Jet avcı ve jet bombardıman",
+     "category": "military",
+     "unlock_ships": []
+    },
+    {
+     "id": "helicopters",
+     "name": "Helikopterler",
+     "cost": 720,
+     "requires": [
+      "jet_engine"
+     ],
+     "effects": {},
+     "unlock_buildings": [],
+     "unlock_units": [],
+     "description": "Taarruz helikopteri",
+     "category": "military",
+     "unlock_ships": []
     }
    ]
   },
@@ -417,7 +478,7 @@
      "unlock_units": [
       "drone"
      ],
-     "description": "İHA birimi",
+     "description": "İHA birliği ve silahlı İHA filosu",
      "category": "military",
      "unlock_ships": []
     },
@@ -486,6 +547,23 @@
      "unlock_units": [],
      "description": "Tüm sınır illerinde +2 istihbarat kapsaması",
      "category": "military"
+    },
+    {
+     "id": "stealth_tech",
+     "name": "Hayalet Teknolojisi",
+     "cost": 1500,
+     "requires": [
+      "jet_engine",
+      "internet"
+     ],
+     "effects": {
+      "air_mult": 0.1
+     },
+     "unlock_buildings": [],
+     "unlock_units": [],
+     "description": "Hayalet avcı",
+     "category": "military",
+     "unlock_ships": []
     }
    ]
   }

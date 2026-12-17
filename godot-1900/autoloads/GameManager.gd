@@ -39,6 +39,7 @@ var tech_tree: Dictionary = {}
 var buildings: Dictionary = {}
 var units: Dictionary = {}
 var ships: Dictionary = {}
+var aircraft: Dictionary = {}
 var events: Array = []
 var pending_load: Dictionary = {}
 var show_tutorial: bool = false     # yeni oyunda öğretici açılsın mı   # SaveGame.load_game → WorldMap
@@ -52,6 +53,7 @@ func _ready() -> void:
 	buildings = _load_json("res://data/buildings.json")
 	units = _load_json("res://data/units.json")
 	ships = _load_json("res://data/ships.json")
+	aircraft = _load_json("res://data/aircraft.json")
 	events = _load_json("res://data/events.json").get("events", [])
 
 

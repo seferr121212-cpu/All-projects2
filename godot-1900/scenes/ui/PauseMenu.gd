@@ -7,7 +7,7 @@ const KEYS: Array = [
 	["Boşluk", "Duraklat / devam"], ["1x 2x 4x", "Oyun hızı (üst çubuk)"], ["WASD / oklar", "Kamerayı kaydır"],
 	["Tekerlek", "Yakınlaş / uzaklaş"], ["Sol tık", "Şehir / il seç"], ["Çift tık", "Şehri planla"],
 	["Sağ tık", "Seçili şehrin ordusunu gönder (Shift: yarısı)"], ["E", "Ekonomi"], ["T", "Teknoloji"],
-	["K", "Ordu & Donanma"], ["B", "Sınır güvenliği"], ["F", "Diplomasi"], ["I", "İstatistik ve sıralama"],
+	["K", "Ordu & Donanma"], ["H", "Hava Kuvvetleri"], ["B", "Sınır güvenliği"], ["F", "Diplomasi"], ["I", "İstatistik ve sıralama"],
 	["L", "Bildirim geçmişi"], ["N", "Gece-gündüz döngüsü"], ["M", "Sesi kapat / aç"],
 	["F5 / F9", "Hızlı kayıt / yükle"], ["F1", "Bu liste"], ["Esc", "Pencereyi kapat / bu menü"],
 ]

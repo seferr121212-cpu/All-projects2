@@ -9,7 +9,7 @@ Fazlar 1–5 oynanabilir prototip; Blender görselleri, iller, sınır güvenli�
 - **Şehir:** sol tık seç (bilgi, inşaat, asker eğitimi). `Esc` seçimi/panelleri kapatır.
 - **Ordu:** kendi şehrini seç → sağ tık ile hedef şehre gönder (`Shift` = yarısı). Düşmana saldırmak için önce savaş ilan et.
 - **İl:** haritada boş bir yere sol tık → il paneli (arazi, komşular, istihbarat, tahkimat inşası).
-- **Alt komuta çubuğu:** **E** Ekonomi • **T** Teknoloji • **K** Ordu & Donanma • **B** Sınır güvenliği • **F** Diplomasi • **I** İstatistik. Paneller paragraf yerine kart, ikon, çubuk ve istatistik kutularıyla kurulur (`scripts/UIKit.gd`, `scenes/ui/BasePanel.gd`).
+- **Alt komuta çubuğu:** **E** Ekonomi • **T** Teknoloji • **K** Ordu & Donanma • **H** Hava Kuvvetleri • **B** Sınır güvenliği • **F** Diplomasi • **I** İstatistik. Paneller paragraf yerine kart, ikon, çubuk ve istatistik kutularıyla kurulur (`scripts/UIKit.gd`, `scenes/ui/BasePanel.gd`).
 - **Öğretici:** açılış ekranındaki "Öğreticiyi göster" kutusu (ilk oyunda açık). 10 adım; çoğu adım istenen şey yapılınca kendiliğinden geçer, ilgili alt çubuk düğmesi parlar (`scenes/ui/Tutorial.gd`).
 - **Kayıt:** **F5** hızlı kayıt, **F9** hızlı yükleme (ikisi de **Esc** menüsünde); her Ocak'ta otomatik kayıt (Ayarlar'dan kapatılabilir). Açılış ekranında "devam et" düğmeleri (`scripts/SaveGame.gd`).
 - **Zafer:** Askeri (10 şehir), Ekonomik (12.000 altın + 3 ticaret rotası), Bilimsel (Füzyon Projesi), Diplomatik (5 müttefik). 2026'ya kadar kazanamazsan oyun biter.
@@ -115,6 +115,17 @@ Kendi şehirlerinin her biri 48×48 karelik bir plan ızgarasıdır. Şehir pane
 - **Açılış ekranı**: iki sütun; ideoloji kartları (Blender ikonları ve etki etiketleri), zorluk seçimi, öğretici kutusu ve kayıtlardan devam.
 - Paneller ekranın ortasında açılır, alt çubuğun üstünde kalır; dışına tıklamak ya da Esc kapatır. Şehir paneli içeriği kadar uzar.
 
+## Hava kuvvetleri (`autoloads/AirManager.gd`, panel **H**)
+- **Hava sahası:** her şehrin çevresindeki iller bir hava sahasıdır. Üstünlük (%0–100) her ay sahadaki avcı gücü ve hava savunmasıyla hesaplanır.
+- **Hava üssü:** Havacılık teknolojisiyle şehirde 1–3 seviye kurulur (seviye başına 24 uçak, 3 ay). Uçaklar üste 4'lü siparişlerle üretilir; aynı üsteki aynı tip uçaklar bir **hava grubu** olur. Gruplar başka üsse taşınabilir ya da hurdaya ayrılabilir.
+- **Uçaklar** (`data/aircraft.json`, 9 tip): Çift Kanatlı Avcı, Pike Bombardıman, Torpido Uçağı, Ağır Bombardıman, Jet Avcı, Jet Bombardıman, Taarruz Helikopteri, Hayalet Avcı, Silahlı İHA. Her birinin hava/yer/bomba/deniz saldırısı, savunması ve menzili var.
+- **Görevler:** Üste (kendi sahasını korur), Hava Üstünlüğü, Yakın Hava Desteği, Stratejik Bombardıman, Önleme, Deniz Saldırısı. Hedef saha menzil içinde olmalı.
+- **Etkiler:** üstünlük kara savaşlarında ±%10, yakın destek +%30'a kadar (şehir ve sınır savaşları). Bombardıman sanayi, altın ve istikrarı düşürür, fabrika/santral yıkabilir. Deniz saldırısı limandaki ya da ablukadaki filoları batırır. Hava Savunma ve Radar tahkimatları, hava üssü ve Radar teknolojisi düşman uçaklarını düşürür; hayalet uçaklar az etkilenir. Deneyim çarpıştıkça artar (+%25'e kadar).
+- **Yeni teknolojiler:** Stratejik Bombardıman, Radar, Jet Motoru, Helikopterler, Hayalet Teknolojisi.
+- **Yapay zekâ:** başkente üs kurar, avcı/yakın destek/bombardıman dengeli üretir. Savaşta avcıları cepheye, bombalanan şehri varsa oraya önlemeye gönderir; bombardıman uçaklarıyla kalabalık ve savunmasız şehirleri vurur.
+- **Harita:** şehir yanında Blender ile render edilmiş hava üssü ve park etmiş uçaklar; göreve giden kol uçuşları (gölgeli, jetlerde iz), it dalaşında izli mermiler, bombalanan şehirlerde patlama ve duman. Sol üstte "bombalanıyor" uyarısı.
+- Eski "Savaş Uçağı" kara birliği artık eğitilmez; havacılık bu sistemden yürür (İHA kara birliği duruyor).
+
 ## Ses ve içerik
 - `autoloads/AudioManager.gd`: ses dosyası kullanmadan kodla üretilen efektler ve çağa göre değişen döngüsel müzik. **M** tuşu sesi kapatır/açar.
 - Yeni birimler: Topçu, Mekanize Piyade, Füze Bataryası. Yeni binalar: Liman, Banka, Hastane, Silah Fabrikası. Yeni teknoloji: Topçu Birlikleri.
@@ -128,7 +139,7 @@ Blender'ın Python modülü (`pip install bpy`, Python 3.13) yeterlidir:
 
 ```bash
 python tools/blender/make_map.py <proje_kökü> 1.0 20        # assets/map/world_*.jpg, provinces.png + data/map.json  (~30 dk, 4 çekirdek)
-python tools/blender/make_sprites.py <proje_kökü> all 48    # assets/sprites, assets/icons + data/sprites.json (yalnız gemi/tahkimat/diğer ikonlar: extra; arayüz ikonları: ui)
+python tools/blender/make_sprites.py <proje_kökü> all 48    # assets/sprites, assets/icons + data/sprites.json (yalnız gemi/tahkimat/diğer ikonlar: extra; arayüz ikonları: ui; uçaklar ve hava üssü: air)
 ```
 
 - **Harita:** sabit, el yapımı görünümlü kıta: dağlar, nehirler, göller, ~77 bin ağaçlık ormanlar, şehir çevresinde tarlalar ve şehirleri bağlayan toprak yollar. 2×2 döşeme + geniş arka plan olarak render edilir; il sınırları (bükülmüş Voronoi, ~100 il) aynı betikte üretilir. Şehir konumları `data/map.json`'dan gelir, her oyunda devletlere karışık dağıtılır. Dosya yoksa eski gürültü tabanlı shader arazi kullanılır.

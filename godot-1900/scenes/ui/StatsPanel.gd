@@ -25,7 +25,7 @@ static func snapshot(f: int) -> Dictionary:
 		pop += float(EconomyManager.cities[cid]["pop"])
 	var gold: float = float(EconomyManager.faction_totals(f)["gold"])
 	var income: float = float(EconomyManager.faction_rates(f)["gold"])
-	var power: float = MilitaryManager.faction_power(f) + NavalManager.strength(f)
+	var power: float = MilitaryManager.faction_power(f) + NavalManager.strength(f) + AirManager.strength(f) * 0.6
 	var tech: int = TechManager.researched_count(f)
 	var cities: int = EconomyManager.cities_of(f).size()
 	var score: float = pop / 40000.0 + cities * 12.0 + tech * 4.0 + power / 12.0 + gold / 250.0 + maxf(income, 0.0) * 1.5

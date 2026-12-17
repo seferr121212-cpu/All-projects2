@@ -10,6 +10,7 @@ const MILITARY_PANEL: GDScript = preload("res://scenes/ui/MilitaryPanel.gd")
 const ECONOMY_PANEL: GDScript = preload("res://scenes/ui/EconomyPanel.gd")
 const TUTORIAL: GDScript = preload("res://scenes/ui/Tutorial.gd")
 const STATS_PANEL: GDScript = preload("res://scenes/ui/StatsPanel.gd")
+const AIR_PANEL: GDScript = preload("res://scenes/ui/AirPanel.gd")
 const LOG_PANEL: GDScript = preload("res://scenes/ui/LogPanel.gd")
 const PAUSE_MENU: GDScript = preload("res://scenes/ui/PauseMenu.gd")
 const MINIMAP: GDScript = preload("res://scenes/ui/Minimap.gd")
@@ -60,7 +61,7 @@ func _ready() -> void:
 	_panels = {
 		"economy": ECONOMY_PANEL.new(), "tech": TECH_PANEL.new(), "military": MILITARY_PANEL.new(),
 		"border": BORDER_PANEL.new(), "diplomacy": DIPLOMACY_PANEL.new(),
-		"stats": STATS_PANEL.new(), "log": LOG_PANEL.new(),
+		"stats": STATS_PANEL.new(), "log": LOG_PANEL.new(), "air": AIR_PANEL.new(),
 	}
 	# Pencere açıkken haritayı karartan, tıklanınca pencereyi kapatan perde
 	_backdrop = ColorRect.new()
@@ -221,7 +222,7 @@ func _build_dock() -> void:
 	dock.add_child(h)
 	var items: Array = [
 		["economy", "Ekonomi", "r_gold", "E"], ["tech", "Teknoloji", "r_science", "T"],
-		["military", "Ordu & Donanma", "unit_tank", "K"], ["border", "Sınırlar", "f_bunker", "B"],
+		["military", "Ordu & Donanma", "unit_tank", "K"], ["air", "Hava Kuvvetleri", "u_air", "H"], ["border", "Sınırlar", "f_bunker", "B"],
 		["diplomacy", "Diplomasi", "n_globe", "F"], ["stats", "İstatistik", "u_stats", "I"],
 	]
 	for it: Array in items:
@@ -421,6 +422,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_toggle_day()
 		KEY_I:
 			_toggle_panel("stats")
+		KEY_H:
+			_toggle_panel("air")
 		KEY_L:
 			_toggle_panel("log")
 		KEY_F1:
@@ -673,7 +676,7 @@ func _army_tab(id: int, c: Dictionary, owner_id: int) -> void:
 	UIKit.label(_content, "ASKER EĞİT", 12, UIKit.DIM)
 	var g: GridContainer = UIKit.grid(_content, 2)
 	for uid: String in GameManager.units:
-		if not TechManager.is_unit_unlocked(owner_id, uid):
+		if not TechManager.is_unit_unlocked(owner_id, uid) or GameManager.units[uid].get("hidden", false):
 			continue
 		var udef: Dictionary = GameManager.units[uid]
 		var uc: Dictionary = MilitaryManager.unit_cost(owner_id, uid)

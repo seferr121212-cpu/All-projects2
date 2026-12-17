@@ -93,6 +93,7 @@ func expenses(f: int) -> Dictionary:
 	return {
 		"army": MilitaryManager.army_upkeep(f),
 		"navy": NavalManager.upkeep(f),
+		"air": AirManager.upkeep(f),
 		"border": BorderManager.upkeep(f),
 		"interest": interest(f),
 		"city": CityPlanner.upkeep(f),

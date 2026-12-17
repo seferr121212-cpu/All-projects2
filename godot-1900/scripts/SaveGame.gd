@@ -16,6 +16,7 @@ const STATE: Dictionary = {
 	"MilitaryManager": ["armies", "mobilization", "exhaustion", "_next_id"],
 	"BorderManager": ["forts", "builds", "fronts", "tension"],
 	"NavalManager": ["fleets", "blockaded", "supremacy", "raid_loss"],
+	"AirManager": ["wings", "superiority", "cas_power", "_next_id"],
 	"FinanceManager": ["policy", "policy_month", "debt", "prices"],
 	"AIController": ["_peace_offer", "_alliance_offer"],
 	"CityPlanner": ["plans"],

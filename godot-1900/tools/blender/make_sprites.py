@@ -1612,6 +1612,291 @@ def do_ui():
         render_sprite(sc, cam, name, width, 128, 128, look_up=look, folder=ICONS)
 
 
+# --- Hava kuvvetleri: uçaklar (üstten sprite + izometrik ikon) ve hava üssü ------------------
+def _fus(x0, x1, r, mat, nose_r=None, tail_r=None, z=0.0, seg=18):
+    """X ekseni boyunca gövde: x0 kuyruk, x1 burun."""
+    L = x1 - x0
+    o = cyl(0, 0, 0, r if tail_r is None else tail_r, L, mat, seg, r if nose_r is None else nose_r)
+    o.rotation_euler = (0, math.pi / 2, 0)
+    o.location = ((x0 + x1) / 2, 0, z)
+    return o
+
+
+def _xcyl(x0, x1, y, z, r, mat, r2=None, seg=14):
+    o = cyl(0, 0, 0, r, x1 - x0, mat, seg, r2)
+    o.rotation_euler = (0, math.pi / 2, 0)
+    o.location = ((x0 + x1) / 2, y, z)
+    return o
+
+
+def _wing(xr, span, c_root, c_tip, sweep, z, mat, thick=0.18, dihedral=0.0, y0=0.0):
+    """Simetrik kanat: xr kök hücum kenarı, sweep uçtaki geri kayma."""
+    h = span / 2
+    dz = h * math.tan(dihedral)
+    v = [(xr, y0, z), (xr - sweep, h, z + dz), (xr - sweep - c_tip, h, z + dz), (xr - c_root, y0, z),
+         (xr - sweep - c_tip, -h, z + dz), (xr - sweep, -h, z + dz), (xr, -y0, z), (xr - c_root, -y0, z)]
+    o = obj_from(v, [(0, 1, 2, 3), (6, 7, 4, 5), (0, 3, 7, 6)], mat, "wing")
+    o.modifiers.new("t", "SOLIDIFY").thickness = thick
+    return o
+
+
+def _fin(x, h, c_root, c_tip, sweep, z, mat, y=0.0, cant=0.0, thick=0.14):
+    s = math.sin(cant)
+    c = math.cos(cant)
+    v = [(x, y, z), (x - sweep, y + h * s, z + h * c), (x - sweep - c_tip, y + h * s, z + h * c), (x - c_root, y, z)]
+    o = obj_from(v, [(0, 1, 2, 3)], mat, "fin")
+    o.modifiers.new("t", "SOLIDIFY").thickness = thick
+    return o
+
+
+def _prop(x, y, z, r, mt):
+    disc = cyl(0, 0, 0, r, 0.02, mt["prop_blur"], 24)
+    disc.rotation_euler = (0, math.pi / 2, 0)
+    disc.location = (x, y, z)
+    sp = cyl(0, 0, 0, 0.22, 0.5, mt["dark"], 12, 0.02)
+    sp.rotation_euler = (0, math.pi / 2, 0)
+    sp.location = (x + 0.2, y, z)
+    for a in (0.3, 0.3 + math.pi / 2):
+        b = box(0, 0, -r, 0.08, 0.18, r * 2, mt["dark"])
+        b.rotation_euler = (a, 0, 0)
+        b.location = (x, y, z)
+
+
+def air_mats(mt):
+    mt["prop_blur"] = material("prop_blur", base=(40, 40, 40), rough=0.6)
+    try:
+        mt["prop_blur"].blend_method = "BLEND"
+    except Exception:
+        pass
+    bsdf = mt["prop_blur"].node_tree.nodes.get("Principled BSDF")
+    if bsdf and "Alpha" in bsdf.inputs:
+        bsdf.inputs["Alpha"].default_value = 0.22
+    mt["dark"] = material("darkmetal", base=(38, 40, 44), rough=0.4, metal=0.6)
+    mt["glass"] = material("airglass", base=(60, 90, 130), rough=0.05, metal=0.6)
+    mt["fabric"] = material("fabric", base=(132, 122, 82), rough=0.8)
+    mt["fabric2"] = material("fabric2", base=(186, 172, 128), rough=0.8)
+    mt["green"] = material("airgreen", base=(70, 86, 58), rough=0.55, metal=0.2)
+    mt["yellow"] = material("airyellow", base=(214, 170, 40), rough=0.5)
+    mt["navy"] = material("airnavy", base=(88, 104, 124), rough=0.5, metal=0.25)
+    mt["alu"] = material("alu", base=(196, 200, 206), rough=0.25, metal=0.85)
+    mt["jetgrey"] = material("jetgrey", base=(150, 160, 170), rough=0.4, metal=0.35)
+    mt["white"] = material("airwhite", base=(226, 230, 234), rough=0.35, metal=0.2)
+    mt["stealth"] = material("stealthgrey", base=(70, 74, 82), rough=0.55, metal=0.1)
+    mt["olive_h"] = material("heliolive", base=(84, 92, 62), rough=0.6, metal=0.15)
+    mt["red"] = material("airred", base=(180, 40, 36), rough=0.5)
+    return mt
+
+
+def ac_fighter(mt):   # çift kanatlı
+    _fus(-3.2, 3.2, 0.55, mt["fabric"], 0.5, 0.12)
+    _wing(2.4, 8.6, 1.3, 1.1, 0.1, 0.15, mt["fabric2"], 0.12)
+    _wing(2.6, 8.8, 1.3, 1.1, 0.1, 1.55, mt["fabric2"], 0.12)
+    for y in (-2.6, 2.6):
+        for x in (1.4, 2.3):
+            box(x, y, 0.2, 0.08, 0.08, 1.4, mt["dark"])
+    _wing(-2.4, 3.2, 0.9, 0.7, 0.2, 0.25, mt["fabric2"], 0.1)
+    _fin(-2.3, 1.2, 1.0, 0.6, 0.4, 0.3, mt["fabric"])
+    _prop(3.35, 0, 0.0, 1.25, mt)
+    sphere(1.0, 0, 0.5, 0.35, mt["dark"], 2, 0.6)
+    for y in (-0.9, 0.9):
+        cyl(1.6, y, -1.1, 0.28, 0.12, mt["dark"])
+
+
+def ac_cas(mt):       # pike bombardıman
+    _fus(-4.4, 4.0, 0.62, mt["green"], 0.55, 0.15)
+    _xcyl(4.0, 4.6, 0, 0, 0.55, mt["yellow"], 0.3)
+    _wing(2.0, 12.6, 2.2, 1.1, 0.6, -0.25, mt["green"], 0.2, math.radians(6))
+    _wing(-3.4, 4.2, 1.1, 0.7, 0.4, 0.15, mt["green"], 0.12)
+    _fin(-3.3, 1.5, 1.3, 0.7, 0.6, 0.3, mt["green"])
+    _fus(-0.6, 1.6, 0.42, mt["glass"], 0.35, 0.3, z=0.55)
+    for y in (-1.6, 1.6):
+        box(1.6, y, -1.4, 0.6, 0.25, 1.3, mt["green"])
+    cyl(0.8, 0, -0.95, 0.2, 0.05, mt["dark"])
+    _xcyl(-0.5, 1.8, 0, -0.85, 0.22, mt["dark"], 0.1)
+    _prop(4.7, 0, 0.0, 1.5, mt)
+
+
+def ac_torpedo(mt):
+    _fus(-5.0, 4.4, 0.66, mt["navy"], 0.6, 0.18)
+    _wing(2.2, 14.0, 2.3, 1.2, 0.5, -0.2, mt["navy"], 0.2, math.radians(4))
+    _wing(-3.8, 4.6, 1.2, 0.7, 0.4, 0.15, mt["navy"], 0.12)
+    _fin(-3.7, 1.6, 1.4, 0.7, 0.6, 0.3, mt["navy"])
+    _fus(-1.6, 1.8, 0.45, mt["glass"], 0.38, 0.38, z=0.6)
+    _xcyl(-1.6, 2.8, 0, -0.95, 0.28, mt["dark"], 0.12)
+    _prop(4.55, 0, 0.0, 1.55, mt)
+
+
+def ac_bomber(mt):    # dört motorlu
+    _fus(-9.0, 9.0, 1.15, mt["alu"], 0.9, 0.3)
+    sphere(9.0, 0, 0.1, 0.92, mt["glass"], 2, 0.9)
+    _wing(3.5, 31.0, 4.2, 1.8, 1.2, -0.2, mt["alu"], 0.3, math.radians(3))
+    _wing(-6.8, 11.0, 2.4, 1.3, 0.8, 0.3, mt["alu"], 0.18)
+    _fin(-6.4, 4.2, 3.2, 1.6, 1.8, 0.5, mt["alu"])
+    for y in (-8.5, -4.4, 4.4, 8.5):
+        _xcyl(0.0, 4.6, y, -0.1, 0.55, mt["alu"], 0.45)
+        _prop(4.75, y, -0.1, 1.6, mt)
+    for x in (2.0, -2.0):
+        sphere(x, 0, 1.15, 0.45, mt["glass"], 2, 0.6)
+
+
+def ac_jet_fighter(mt):
+    _fus(-6.5, 5.0, 0.75, mt["jetgrey"], 0.5, 0.65)
+    _xcyl(5.0, 7.6, 0, 0, 0.5, mt["jetgrey"], 0.04)
+    _wing(2.2, 10.0, 5.0, 1.2, 3.6, -0.1, mt["jetgrey"], 0.18, math.radians(-2))
+    _wing(-4.2, 5.2, 2.2, 0.8, 1.6, 0.0, mt["jetgrey"], 0.12)
+    _fin(-3.4, 2.8, 3.0, 1.0, 2.2, 0.5, mt["jetgrey"])
+    _fus(1.6, 4.0, 0.42, mt["glass"], 0.15, 0.4, z=0.6)
+    for y in (-0.95, 0.95):
+        box(2.4, y, -0.45, 2.0, 0.45, 0.7, mt["dark"])
+    _xcyl(-7.0, -6.4, 0, 0, 0.6, mt["dark"], 0.65)
+
+
+def ac_jet_bomber(mt):
+    _fus(-17.0, 15.0, 1.6, mt["white"], 1.2, 0.6)
+    _xcyl(15.0, 18.0, 0, 0, 1.2, mt["white"], 0.15)
+    _wing(6.0, 46.0, 9.0, 2.6, 12.0, 0.4, mt["white"], 0.4, math.radians(-3))
+    _wing(-11.5, 15.0, 4.0, 1.6, 4.0, 0.6, mt["white"], 0.24)
+    _fin(-10.5, 7.0, 6.0, 2.2, 5.0, 1.2, mt["white"])
+    for y in (-14.0, -7.5, 7.5, 14.0):
+        x = 0.5 - abs(y) * 0.27
+        _xcyl(x - 3.0, x + 1.4, y, -1.4, 0.75, mt["jetgrey"], 0.7)
+        box(x, y, -0.9, 1.2, 0.2, 1.1, mt["white"])
+    _fus(10.5, 13.5, 0.7, mt["glass"], 0.4, 0.6, z=1.0)
+
+
+def ac_helicopter(mt):
+    _fus(-1.6, 3.4, 1.0, mt["olive_h"], 0.55, 0.8)
+    _xcyl(-8.4, -1.6, 0, 0.35, 0.28, mt["olive_h"], 0.4)
+    _fus(1.0, 3.9, 0.62, mt["glass"], 0.3, 0.6, z=0.55)
+    _wing(0.8, 4.4, 1.2, 0.9, 0.2, -0.1, mt["olive_h"], 0.12)
+    for y in (-2.0, 2.0):
+        _xcyl(-0.8, 1.2, y, -0.45, 0.25, mt["dark"], 0.2)
+    _fin(-7.6, 1.6, 1.0, 0.6, 0.5, 0.4, mt["olive_h"])
+    cyl(0.4, 0, 0.9, 0.3, 0.7, mt["dark"])
+    for a in range(4):
+        b = box(0, 0, 0, 12.4, 0.36, 0.06, mt["dark"])
+        b.rotation_euler = (0, 0, math.radians(20 + 45 * a))
+        b.location = (0.4, 0, 1.6)
+    r = cyl(0, 0, 0, 1.2, 0.02, mt["prop_blur"], 20)
+    r.rotation_euler = (math.pi / 2, 0, 0)
+    r.location = (-8.0, 0.45, 0.7)
+
+
+def ac_stealth(mt):
+    # Köşeli gövde: elmas kesitli düz gövde
+    v = [(7.5, 0, 0.1), (3.0, 1.1, 0.55), (-6.0, 1.6, 0.45), (-7.0, 0, 0.3), (-6.0, -1.6, 0.45), (3.0, -1.1, 0.55),
+         (3.0, 1.4, -0.1), (-6.0, 2.0, -0.1), (-6.0, -2.0, -0.1), (3.0, -1.4, -0.1)]
+    f = [(0, 1, 5), (1, 2, 3, 4, 5), (0, 6, 1), (0, 5, 9), (1, 6, 7, 2), (5, 4, 8, 9), (2, 7, 3), (4, 3, 8), (6, 9, 8, 7), (0, 9, 6)]
+    obj_from(v, f, mt["stealth"], "body")
+    _wing(1.0, 13.0, 6.5, 1.4, 4.2, 0.1, mt["stealth"], 0.14)
+    _wing(-4.8, 8.0, 2.6, 1.0, 1.4, 0.15, mt["stealth"], 0.1)
+    for y in (-1.5, 1.5):
+        _fin(-3.6, 2.6, 2.6, 1.2, 1.6, 0.4, mt["stealth"], y, math.radians(25) * (1 if y > 0 else -1))
+    _fus(1.8, 4.4, 0.45, mt["yellow"], 0.12, 0.45, z=0.55)
+
+
+def ac_uav(mt):
+    _fus(-3.8, 3.4, 0.45, mt["white"], 0.4, 0.18)
+    sphere(3.4, 0, 0.05, 0.42, mt["white"], 2, 1.0)
+    sphere(2.2, 0, -0.45, 0.3, mt["dark"], 2, 1.0)
+    _wing(0.9, 17.0, 1.1, 0.6, 0.15, 0.25, mt["white"], 0.1)
+    for y in (-1.0, 1.0):
+        _fin(-2.6, 1.6, 0.9, 0.5, 0.5, 0.2, mt["white"], y, math.radians(45) * (1 if y > 0 else -1), 0.08)
+    for y in (-3.2, 3.2):
+        _xcyl(-0.4, 1.2, y, -0.1, 0.16, mt["dark"], 0.08)
+    d = cyl(0, 0, 0, 0.9, 0.02, mt["prop_blur"], 20)
+    d.rotation_euler = (0, math.pi / 2, 0)
+    d.location = (-3.95, 0, 0)
+
+
+AIRCRAFT = {
+    # ad: (model, üstten kadraj m, ikon kadrajı m)
+    "fighter": (ac_fighter, 12.0, 11.0), "cas": (ac_cas, 15.0, 14.0), "torpedo": (ac_torpedo, 16.5, 15.0),
+    "bomber": (ac_bomber, 33.0, 31.0), "jet_fighter": (ac_jet_fighter, 16.0, 15.0), "jet_bomber": (ac_jet_bomber, 50.0, 47.0),
+    "helicopter": (ac_helicopter, 18.0, 15.5), "stealth": (ac_stealth, 16.0, 15.0), "uav": (ac_uav, 18.5, 17.0),
+}
+
+
+def render_top(sc, cam, name, width_m, res):
+    cam.rotation_euler = (0, 0, 0)
+    cam.location = (0, 0, 300)
+    cam.data.ortho_scale = width_m
+    sc.render.resolution_x = int(res * RESF)
+    sc.render.resolution_y = int(res * RESF)
+    sc.render.resolution_percentage = 100
+    sc.render.filepath = os.path.join(OUT, name + ".png")
+    bpy.ops.render.render(write_still=True)
+    META[name] = {"origin": [res / 2.0, res / 2.0], "size": [res, res], "px_per_m": res / width_m}
+    print("sprite", name)
+
+
+def airbase_scene(mt):
+    conc = material("runway", base=(92, 94, 98), detail="concrete_wall_007", tex_scale=0.3, rough=0.85)
+    apron = material("apron", base=(120, 120, 118), rough=0.85)
+    mark = material("rmark", base=(236, 236, 228), rough=0.6)
+    grass = material("abgrass", base=(88, 112, 60), rough=0.95)
+    hang = material("hangar", base=(120, 130, 120), rough=0.6, metal=0.4)
+    box(0, 0, 0, 74, 48, 0.05, grass)
+    box(0, -6, 0.05, 70, 8.5, 0.06, conc)
+    for i in range(12):
+        box(-30 + i * 5.4, -6, 0.11, 2.6, 0.4, 0.01, mark)
+    for x in (-33, 33):
+        for k in range(4):
+            box(x, -8.8 + k * 1.9, 0.11, 2.2, 0.8, 0.01, mark)
+    box(4, 4.5, 0.05, 40, 3.0, 0.05, apron)
+    box(6, 12, 0.05, 44, 12, 0.05, apron)
+    for i, x in enumerate((-8, 4, 16)):
+        h = cyl(0, 0, 0, 4.6, 10.0, hang, 24)
+        h.rotation_euler = (math.pi / 2, 0, 0)
+        h.location = (x, 15.5, 0.0)
+        box(x, 10.4, 0.05, 8.8, 0.4, 4.2, mt["dark"])
+    box(-22, 12, 0.05, 6, 6, 3.5, material("abbldg", base=(196, 186, 160), windows=((40, 50, 60), 1.4, 1.2, 0.35)))
+    cyl(-22, 5.5, 0.0, 1.2, 9.0, material("tower", base=(214, 210, 196)), 12)
+    cyl(-22, 5.5, 9.0, 1.9, 2.2, mt["glass"], 12)
+    cyl(-22, 5.5, 11.2, 2.1, 0.3, mt["dark"], 12)
+    cyl(25, 15, 0.0, 2.0, 4.0, material("tank", base=(210, 206, 196), metal=0.3), 16)
+    # Park etmiş jetler
+    for x in (-2, 8, 18):
+        for o in list(bpy.context.scene.objects):
+            o.select_set(False)
+        before = set(bpy.context.scene.objects)
+        ac_jet_fighter(mt)
+        new = [o for o in bpy.context.scene.objects if o not in before]
+        for o in new:
+            o.scale = (0.85, 0.85, 0.85)
+            o.location = (o.location.x * 0.85 + x, o.location.y * 0.85 + 6.5, o.location.z * 0.85 + 1.0)
+            o.rotation_euler.z += math.pi / 2 if False else 0.0
+    for x, y in ((-30, 14), (-34, 10), (30, 18), (32, -16), (-28, -16), (0, -17)):
+        tree(x, y, 1.2)
+
+
+def do_air():
+    only = os.environ.get("AIR_ONLY", "")
+    for name, (fn, top_w, icon_w) in AIRCRAFT.items():
+        if only and name != only:
+            continue
+        sc, cam = reset_scene(sun_tilt=35)
+        sc.objects["Ground"].hide_render = True
+        _mats.clear()
+        mt = air_mats(unit_mats(M()))
+        fn(mt)
+        render_top(sc, cam, "air_" + name, top_w, 128)
+        for o in list(sc.objects):
+            if o.type == "MESH" and o.name != "Ground":
+                o.rotation_euler.z += math.radians(70)
+                o.location.rotate(mathutils.Euler((0, 0, math.radians(70))))
+        render_sprite(sc, cam, "a_" + name, icon_w, 128, 128, look_up=0.0, folder=ICONS)
+        if name == "jet_fighter":
+            render_sprite(sc, cam, "u_air", icon_w * 1.05, 128, 128, look_up=0.0, folder=ICONS)
+    if not only or only == "airbase":
+        sc, cam = reset_scene()
+        _mats.clear()
+        mt = air_mats(unit_mats(M()))
+        airbase_scene(mt)
+        render_sprite(sc, cam, "airbase", 92.0, 384, 256, look_up=2.0)
+        render_sprite(sc, cam, "a_base", 80.0, 128, 128, look_up=2.0, folder=ICONS)
+
+
 if __name__ == "__main__":
     if WHAT in ("plan",):
         do_plan()
@@ -1629,6 +1914,8 @@ if __name__ == "__main__":
         do_forts()
     if WHAT in ("ui", "all", "extra"):
         do_ui()
+    if WHAT in ("air", "all", "extra"):
+        do_air()
     with open(META_PATH, "w") as f:
         json.dump(META, f, indent=1)
     print("SPRITES DONE")
