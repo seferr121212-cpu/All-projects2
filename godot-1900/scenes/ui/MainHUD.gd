@@ -9,6 +9,11 @@ const BORDER_PANEL: GDScript = preload("res://scenes/ui/BorderPanel.gd")
 const MILITARY_PANEL: GDScript = preload("res://scenes/ui/MilitaryPanel.gd")
 const ECONOMY_PANEL: GDScript = preload("res://scenes/ui/EconomyPanel.gd")
 const TUTORIAL: GDScript = preload("res://scenes/ui/Tutorial.gd")
+const STATS_PANEL: GDScript = preload("res://scenes/ui/StatsPanel.gd")
+const LOG_PANEL: GDScript = preload("res://scenes/ui/LogPanel.gd")
+const PAUSE_MENU: GDScript = preload("res://scenes/ui/PauseMenu.gd")
+const MINIMAP: GDScript = preload("res://scenes/ui/Minimap.gd")
+const ALERTS: GDScript = preload("res://scenes/ui/Alerts.gd")
 var dock_buttons: Dictionary = {}   # panel adı → alt çubuk düğmesi
 const EVENT_POPUP: PackedScene = preload("res://scenes/ui/EventPopup.tscn")
 const END_SCREEN: PackedScene = preload("res://scenes/ui/EndScreen.tscn")
@@ -43,13 +48,29 @@ var _dyn: Array[Callable] = []      # periyodik güncellenen etiketler
 var _city_tab: int = 0
 var _dyn_timer: float = 0.0
 var _manpower_label: Label
+var _backdrop: ColorRect
+var _pause_menu: Control
+var _minimap: Control
+var _log_btn: Button
+var _log_badge: Label
+var _alerts: Control
 
 
 func _ready() -> void:
 	_panels = {
 		"economy": ECONOMY_PANEL.new(), "tech": TECH_PANEL.new(), "military": MILITARY_PANEL.new(),
 		"border": BORDER_PANEL.new(), "diplomacy": DIPLOMACY_PANEL.new(),
+		"stats": STATS_PANEL.new(), "log": LOG_PANEL.new(),
 	}
+	# Pencere açıkken haritayı karartan, tıklanınca pencereyi kapatan perde
+	_backdrop = ColorRect.new()
+	_backdrop.color = Color(0.02, 0.03, 0.05, 0.45)
+	_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_backdrop.visible = false
+	_backdrop.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.pressed:
+			_close_panels())
+	add_child(_backdrop)
 	for k: String in _panels:
 		add_child(_panels[k])
 	_event_popup = EVENT_POPUP.instantiate()
@@ -103,25 +124,70 @@ func _style_hud() -> void:
 	_city_panel.offset_left = -SIDE_WIDTH
 	_city_panel.offset_bottom = -92.0
 	_content.add_theme_constant_override("separation", 8)
-	for res: String in _res_labels:
-		var lbl: Label = _res_labels[res]
-		lbl.add_theme_color_override("font_color", UIKit.RES_COLORS[res])
-		lbl.add_theme_font_size_override("font_size", 16)
-		_add_bar_icon(lbl, "r_" + res)
 	# İşgücü göstergesi
 	var gold: Label = _res_labels["science"]
 	_manpower_label = Label.new()
-	_manpower_label.add_theme_color_override("font_color", UIKit.RES_COLORS["manpower"])
-	_manpower_label.add_theme_font_size_override("font_size", 16)
+	_manpower_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	gold.get_parent().add_child(_manpower_label)
 	gold.get_parent().move_child(_manpower_label, gold.get_index() + 1)
-	_add_bar_icon(_manpower_label, "r_manpower")
+	for res: String in _res_labels:
+		_pill(_res_labels[res], "r_" + res, UIKit.RES_COLORS[res])
+	_pill(_manpower_label, "r_manpower", UIKit.RES_COLORS["manpower"])
+	(_res_labels["food"].get_parent().get_parent() as Node).get_parent().add_theme_constant_override("separation", 6)
 	_date_label.add_theme_color_override("font_color", UITheme.GOLD)
-	_date_label.add_theme_font_size_override("font_size", 20)
-	_era_label.add_theme_color_override("font_color", UITheme.TEXT_DIM)
+	_date_label.add_theme_font_size_override("font_size", 18)
+	var dst: StyleBoxFlat = UITheme.box(Color(0.98, 0.75, 0.15, 0.1), 8, Color(0.98, 0.75, 0.15, 0.45), 1, 12, 3)
+	_date_label.add_theme_stylebox_override("normal", dst)
+	_date_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	_era_label.add_theme_color_override("font_color", Color("a5b4cf"))
+	_era_label.add_theme_font_size_override("font_size", 13)
+	_era_label.add_theme_stylebox_override("normal", UITheme.box(Color(1, 1, 1, 0.05), 8, Color(1, 1, 1, 0.1), 1, 10, 3))
+	$TopBar.custom_minimum_size.y = 50
+	var tb: StyleBoxFlat = UITheme.box(Color(0.045, 0.06, 0.09, 0.97), 0, Color(0.98, 0.75, 0.15, 0.35), 0, 0, 0)
+	tb.border_width_bottom = 2
+	tb.shadow_color = Color(0, 0, 0, 0.35)
+	tb.shadow_size = 6
+	$TopBar.add_theme_stylebox_override("panel", tb)
+	# Yan panel: kenarlardan ayrık, yuvarlak köşeli kart
+	var side2: StyleBoxFlat = UITheme.box(Color(0.05, 0.07, 0.10, 0.96), 12, UITheme.BORDER, 1, 0, 0)
+	side2.shadow_color = Color(0, 0, 0, 0.4)
+	side2.shadow_size = 10
+	_city_panel.add_theme_stylebox_override("panel", side2)
+	_city_panel.offset_right = -8.0
+	_city_panel.offset_top = 58.0
+	_city_panel.offset_left = -SIDE_WIDTH - 8.0
 	_toasts.offset_right = 400.0
 	_toasts.offset_bottom = -96.0
 	_toasts.offset_top = -380.0
+
+
+## Üst çubuktaki kaynak hapı: ikon + renkli değer, ince çerçeveli kutu içinde.
+func _pill(lbl: Label, icon_name: String, col: Color) -> void:
+	var row: Node = lbl.get_parent()
+	var idx: int = lbl.get_index()
+	var pc: PanelContainer = PanelContainer.new()
+	pc.add_theme_stylebox_override("panel", UITheme.box(Color(col.r, col.g, col.b, 0.08), 8, Color(col.r, col.g, col.b, 0.28), 1, 8, 2))
+	pc.mouse_filter = Control.MOUSE_FILTER_PASS
+	row.add_child(pc)
+	row.move_child(pc, idx)
+	var h: HBoxContainer = HBoxContainer.new()
+	h.add_theme_constant_override("separation", 5)
+	h.mouse_filter = Control.MOUSE_FILTER_PASS
+	pc.add_child(h)
+	var tex: Texture2D = Art.icon(icon_name)
+	if tex:
+		var ic: TextureRect = TextureRect.new()
+		ic.texture = tex
+		ic.custom_minimum_size = Vector2(24, 24)
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		h.add_child(ic)
+	row.remove_child(lbl)
+	h.add_child(lbl)
+	lbl.add_theme_color_override("font_color", col.lightened(0.1))
+	lbl.add_theme_font_size_override("font_size", 15)
+	pc.tooltip_text = lbl.tooltip_text
 
 
 func _add_bar_icon(lbl: Label, name: String) -> void:
@@ -156,7 +222,7 @@ func _build_dock() -> void:
 	var items: Array = [
 		["economy", "Ekonomi", "r_gold", "E"], ["tech", "Teknoloji", "r_science", "T"],
 		["military", "Ordu & Donanma", "unit_tank", "K"], ["border", "Sınırlar", "f_bunker", "B"],
-		["diplomacy", "Diplomasi", "n_globe", "F"],
+		["diplomacy", "Diplomasi", "n_globe", "F"], ["stats", "İstatistik", "u_stats", "I"],
 	]
 	for it: Array in items:
 		var b: Button = Button.new()
@@ -182,6 +248,22 @@ func _toggle_panel(key: String) -> void:
 		if k != key:
 			_panels[k].visible = false
 	_panels[key].toggle()
+	var p: Control = _panels[key]
+	if p.visible:
+		p.modulate.a = 0.0
+		p.create_tween().tween_property(p, "modulate:a", 1.0, 0.12)
+
+
+func _close_panels() -> void:
+	for k: String in _panels:
+		_panels[k].visible = false
+
+
+func any_panel_open() -> bool:
+	for k: String in _panels:
+		if _panels[k].visible:
+			return true
+	return false
 
 
 func bind_map(map: Node) -> void:
@@ -191,6 +273,19 @@ func bind_map(map: Node) -> void:
 	map.city_plan_requested.connect(open_city_view)
 	_map = map
 	_add_save_buttons()
+	_pause_menu = PAUSE_MENU.new()
+	_pause_menu.set("hud", self)
+	add_child(_pause_menu)
+	_alerts = ALERTS.new()
+	var alerts: Control = _alerts
+	alerts.set("hud", self)
+	add_child(alerts)
+	move_child(alerts, _backdrop.get_index())
+	if BorderManager.active:
+		_minimap = MINIMAP.new()
+		_minimap.set("map", map)
+		add_child(_minimap)
+		move_child(_minimap, _backdrop.get_index())
 	if GameManager.show_tutorial:
 		GameManager.show_tutorial = false
 		var tut: PanelContainer = TUTORIAL.new()
@@ -199,7 +294,8 @@ func bind_map(map: Node) -> void:
 		GameManager.set_paused(true)
 	GameManager.month_passed.connect(func(y: int, m: int) -> void:
 		if m == 0 and y > int(GameManager.START_YEAR) and not GameManager.ended:
-			SaveGame.save(_map, "auto"))   # her ocakta otomatik kayıt
+			if bool(Settings.get_value("autosave")):
+				SaveGame.save(_map, "auto"))   # her ocakta otomatik kayıt
 	_panels["diplomacy"].focus_city_requested.connect(func(cid: int) -> void:
 		for c: Node in map.cities:
 			if c.city_id == cid:
@@ -229,6 +325,10 @@ func open_city_view(cid: int) -> void:
 	_toasts.offset_top = -470.0
 	_dock.visible = false
 	_city_panel.visible = false
+	if _minimap:
+		_minimap.visible = false
+	if _alerts:
+		_alerts.visible = false
 	for k: String in _panels:
 		_panels[k].visible = false
 	if _map:
@@ -238,6 +338,10 @@ func open_city_view(cid: int) -> void:
 
 func _on_city_view_closed() -> void:
 	_dock.visible = true
+	if _minimap:
+		_minimap.visible = true
+	if _alerts:
+		_alerts.visible = true
 	_toasts.offset_left = 12.0
 	_toasts.offset_right = 400.0
 	_toasts.offset_bottom = -96.0
@@ -254,15 +358,35 @@ func is_city_view_open() -> bool:
 	return _city_view != null and _city_view.visible
 
 
+## Üst çubuğun sağ ucu: gece-gündüz, istatistik, bildirim geçmişi (okunmamış rozeti) ve menü.
 func _add_save_buttons() -> void:
-	var bar: Node = _pause_button.get_parent()
-	for it: Array in [["🌓", "Gece-gündüz döngüsü aç/kapa [N]", _toggle_day], ["Kaydet", "Hızlı kayıt [F5]", _quick_save], ["Yükle", "Hızlı kaydı yükle [F9]", _quick_load]]:
+	var row: Node = _pause_button.get_parent().get_parent()
+	var items: Array = [
+		["", "🌓", "Gece-gündüz döngüsü [N]", _toggle_day], ["u_stats", "", "İstatistik ve sıralama [I]", func() -> void: _toggle_panel("stats")],
+		["u_log", "", "Bildirim geçmişi [L]", func() -> void: _toggle_panel("log")], ["u_settings", "", "Menü: kayıt, ayarlar, kısayollar [Esc]", func() -> void: _pause_menu.open()],
+	]
+	for it: Array in items:
 		var b: Button = Button.new()
-		b.text = String(it[0])
-		b.tooltip_text = String(it[1])
-		b.pressed.connect(it[2])
-		bar.add_child(b)
-		bar.move_child(b, 0)
+		b.tooltip_text = String(it[2])
+		b.custom_minimum_size = Vector2(38, 34)
+		if String(it[0]) != "" and Art.icon(String(it[0])):
+			b.icon = Art.icon(String(it[0]))
+			b.expand_icon = true
+			b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			b.add_theme_constant_override("icon_max_width", 26)
+		else:
+			b.text = String(it[1])
+		b.pressed.connect(it[3])
+		row.add_child(b)
+		if String(it[0]) == "u_log":
+			_log_btn = b
+			_log_badge = Label.new()
+			_log_badge.add_theme_font_size_override("font_size", 10)
+			_log_badge.add_theme_stylebox_override("normal", UITheme.box(Color("dc2626"), 7, Color(0, 0, 0, 0), 0, 4, 0))
+			_log_badge.position = Vector2(22, -4)
+			_log_badge.visible = false
+			_log_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			b.add_child(_log_badge)
 
 
 func _toggle_day() -> void:
@@ -295,6 +419,13 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_toggle_panel("border")
 		KEY_N:
 			_toggle_day()
+		KEY_I:
+			_toggle_panel("stats")
+		KEY_L:
+			_toggle_panel("log")
+		KEY_F1:
+			if _pause_menu:
+				_pause_menu.open("keys")
 		KEY_E:
 			_toggle_panel("economy")
 		KEY_K:
@@ -304,14 +435,26 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_F9:
 			_quick_load()
 		KEY_ESCAPE:
-			for k: String in _panels:
-				_panels[k].visible = false
+			if is_city_view_open():
+				return
+			if any_panel_open():
+				_close_panels()
+			elif _map and (_map.selected_city != null or _map.selected_province >= 0):
+				_map._clear_selection()
+			elif _pause_menu:
+				_pause_menu.open()
 		_:
 			return
 	get_viewport().set_input_as_handled()
 
 
 func _process(delta: float) -> void:
+	_backdrop.visible = any_panel_open()
+	if _log_badge:
+		var n: int = int(_panels["log"].get("unread"))
+		_log_badge.visible = n > 0
+		_log_badge.text = str(mini(n, 99))
+	_fit_side_panel()
 	_dyn_timer += delta
 	if _dyn_timer >= 0.3 and _city_panel.visible:
 		_dyn_timer = 0.0
@@ -321,6 +464,16 @@ func _process(delta: float) -> void:
 
 
 # --- Sağ panel ----------------------------------------------------------------------
+
+## Yan panel içeriği kadar uzar; mini harita ile çakışmaz, fazlası kaydırılır.
+func _fit_side_panel() -> void:
+	if not _city_panel.visible:
+		return
+	var vh: float = get_viewport().get_visible_rect().size.y
+	var floor_px: float = (_minimap.size.y + 16.0) if (_minimap and _minimap.visible) else 92.0
+	var need: float = _content.get_combined_minimum_size().y + 26.0
+	var h: float = minf(need, vh - _city_panel.offset_top - floor_px)
+	_city_panel.offset_bottom = -(vh - _city_panel.offset_top - h)
 
 func show_city(city: City) -> void:
 	if _shown_city != city:

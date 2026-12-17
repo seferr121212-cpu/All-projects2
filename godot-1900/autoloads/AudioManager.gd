@@ -31,6 +31,7 @@ func _ready() -> void:
 	_music.volume_db = -17.0
 	add_child(_music)
 	_build_sfx()
+	Settings.apply_all.call_deferred()
 	_thread = Thread.new()
 	_thread.start(_build_music)
 	get_tree().node_added.connect(_on_node_added)
@@ -54,6 +55,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		muted = not muted
 		AudioServer.set_bus_mute(0, muted)
 		GameManager.notify("Ses: %s" % ("kapalı" if muted else "açık"), "info")
+
+
+## Ayarlar menüsünden: 0..1 doğrusal ses düzeyleri.
+func set_volumes(music: float, sfx: float) -> void:
+	_music.volume_db = -17.0 + linear_to_db(maxf(music, 0.0001))
+	for p: AudioStreamPlayer in _players:
+		p.volume_db = -8.0 + linear_to_db(maxf(sfx, 0.0001))
 
 
 func play(sfx_name: String) -> void:

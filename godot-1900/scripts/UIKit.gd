@@ -336,11 +336,18 @@ static func clear(node: Node) -> void:
 ## Ortak pencere iskeleti: başlık + kapat düğmesi + sekmeler. Sekme kapsayıcısını döndürür.
 static func window(panel: PanelContainer, title: String, icon_name: String, w: float, h: float) -> VBoxContainer:
 	panel.visible = false
+	h = minf(h, 560.0)   # üst çubuk ile alt komuta çubuğu arasına sığsın
 	panel.set_anchors_preset(Control.PRESET_CENTER)
 	panel.offset_left = -w / 2.0
 	panel.offset_right = w / 2.0
-	panel.offset_top = -h / 2.0 + 20.0
-	panel.offset_bottom = h / 2.0 + 20.0
+	panel.offset_top = -h / 2.0 - 18.0
+	panel.offset_bottom = h / 2.0 - 18.0
+	var pst: StyleBoxFlat = UITheme.box(Color(0.06, 0.08, 0.115, 0.985), 14, Color("2f3f58"), 1, 6, 6)
+	pst.border_width_top = 3
+	pst.border_color = Color("2f3f58")
+	pst.shadow_color = Color(0, 0, 0, 0.5)
+	pst.shadow_size = 18
+	panel.add_theme_stylebox_override("panel", pst)
 	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	var margin: MarginContainer = MarginContainer.new()
@@ -354,13 +361,25 @@ static func window(panel: PanelContainer, title: String, icon_name: String, w: f
 	head.add_theme_constant_override("separation", 8)
 	v.add_child(head)
 	if icon_name != "" and Art.icon(icon_name):
-		icon(head, icon_name, 34)
-	var t: Label = label(head, title, 22)
+		var disc: PanelContainer = PanelContainer.new()
+		disc.add_theme_stylebox_override("panel", _style(Color(1, 1, 1, 0.05), 22, Color(1, 1, 1, 0.12), 1, 4, 4))
+		head.add_child(disc)
+		icon(disc, icon_name, 36)
+	var t: Label = label(head, title, 24, Color("f1f5f9"))
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var close: Button = Button.new()
 	close.text = "✕"
+	close.tooltip_text = "Kapat [Esc]"
+	close.custom_minimum_size = Vector2(36, 36)
+	close.add_theme_stylebox_override("hover", _style(Color("7f1d1d"), 8, Color("ef4444"), 1))
+	close.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	close.pressed.connect(func() -> void: panel.visible = false)
 	head.add_child(close)
+	var line: ColorRect = ColorRect.new()
+	line.color = Color(0.98, 0.75, 0.15, 0.35)
+	line.custom_minimum_size = Vector2(0, 1)
+	v.add_child(line)
 	return v
 
 

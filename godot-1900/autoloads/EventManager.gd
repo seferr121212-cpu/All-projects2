@@ -68,8 +68,7 @@ func _start(ev: Dictionary, now: int) -> void:
 	EconomyManager.invalidate()
 	GameManager.notify("📜 %s" % ev["title"], "event")
 	event_fired.emit(ev)
-	if ev.has("choices"):
-		choice_requested.emit(ev)
+	choice_requested.emit(ev)   # tarihi olaylar da kartla gösterilir (seçenek yoksa "Anladım")
 
 
 ## Oyuncuya özel karar penceresi (ör. barış teklifi). choices: [{label, text, action: Callable}]

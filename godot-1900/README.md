@@ -9,9 +9,9 @@ Fazlar 1–5 oynanabilir prototip; Blender görselleri, iller, sınır güvenli�
 - **Şehir:** sol tık seç (bilgi, inşaat, asker eğitimi). `Esc` seçimi/panelleri kapatır.
 - **Ordu:** kendi şehrini seç → sağ tık ile hedef şehre gönder (`Shift` = yarısı). Düşmana saldırmak için önce savaş ilan et.
 - **İl:** haritada boş bir yere sol tık → il paneli (arazi, komşular, istihbarat, tahkimat inşası).
-- **Alt komuta çubuğu:** **E** Ekonomi • **T** Teknoloji • **K** Ordu & Donanma • **B** Sınır güvenliği • **F** Diplomasi. Paneller paragraf yerine kart, ikon, çubuk ve istatistik kutularıyla kurulur (`scripts/UIKit.gd`, `scenes/ui/BasePanel.gd`).
+- **Alt komuta çubuğu:** **E** Ekonomi • **T** Teknoloji • **K** Ordu & Donanma • **B** Sınır güvenliği • **F** Diplomasi • **I** İstatistik. Paneller paragraf yerine kart, ikon, çubuk ve istatistik kutularıyla kurulur (`scripts/UIKit.gd`, `scenes/ui/BasePanel.gd`).
 - **Öğretici:** açılış ekranındaki "Öğreticiyi göster" kutusu (ilk oyunda açık). 10 adım; çoğu adım istenen şey yapılınca kendiliğinden geçer, ilgili alt çubuk düğmesi parlar (`scenes/ui/Tutorial.gd`).
-- **Kayıt:** **F5** hızlı kayıt, **F9** hızlı yükleme (üst bardaki Kaydet/Yükle düğmeleri de aynı işi yapar); her Ocak'ta otomatik kayıt. Açılış ekranında "devam et" düğmeleri (`scripts/SaveGame.gd`).
+- **Kayıt:** **F5** hızlı kayıt, **F9** hızlı yükleme (ikisi de **Esc** menüsünde); her Ocak'ta otomatik kayıt (Ayarlar'dan kapatılabilir). Açılış ekranında "devam et" düğmeleri (`scripts/SaveGame.gd`).
 - **Zafer:** Askeri (10 şehir), Ekonomik (12.000 altın + 3 ticaret rotası), Bilimsel (Füzyon Projesi), Diplomatik (5 müttefik). 2026'ya kadar kazanamazsan oyun biter.
 - Veri: `data/*.json` (ideolojiler, teknolojiler, binalar, birimler, tarihsel olaylar).
 - Autoload'lar: GameManager, EconomyManager, TechManager, EventManager, DiplomacyManager, MilitaryManager, BorderManager, NavalManager, FinanceManager, AIController, VictoryManager, AudioManager.
@@ -104,6 +104,17 @@ Kendi şehirlerinin her biri 48×48 karelik bir plan ızgarasıdır. Şehir pane
 - **Otomatik belediye**: oyuncu şehrinde araç çubuğundaki "🤖 Otomatik belediye" düğmesi aynı yapay zekâyı senin şehrine bağlar. İstediğin an kapatıp elle devam edebilirsin.
 - **Fetih**: fethedilen şehrin planı (yollar, binalar, hatlar) korunur ve yeni sahibine geçer.
 
+## Arayüz
+- **Esc menüsü** (`scenes/ui/PauseMenu.gd`): oyunu duraklatır; hızlı kayıt/yükleme, Ayarlar, Kısayollar (**F1**), ana menüye dönüş, çıkış.
+- **Ayarlar** (`scripts/Settings.gd`, `user://settings.cfg`): müzik ve efekt sesi, tam ekran, arayüz boyutu (%85–130), gece-gündüz, bulutlar, kamera hızı, otomatik kayıt. Değişiklikler hemen uygulanır ve saklanır.
+- **Mini harita** (sağ alt, `scenes/ui/Minimap.gd`): il sahipleri, şehirler (savaştakiler kırmızı halkalı), ordular ve kamera alanı. Tıkla ya da sürükle, kamera oraya gider; "–" ile küçültülür.
+- **İstatistik ve sıralama** (**I**, `scenes/ui/StatsPanel.gd`): puan, nüfus, hazine, gelir, askeri güç, teknoloji ve şehir sayısına göre sıralama; her metrik için 3 ayda bir kaydedilen çizgi grafikleri.
+- **Bildirim geçmişi** (**L**, `scenes/ui/LogPanel.gd`): tüm bildirimler tarihleriyle, türe göre filtrelenir; üst çubuktaki zil okunmamış sayısını gösterir.
+- **Uyarılar** (sol üst, `scenes/ui/Alerts.gd`): yaklaşan düşman ordusu, savaş, abluka, bütçe/gıda açığı, düşük istikrar, elektrik/su yetersizliği, boşta kalan araştırma. Tıklayınca ilgili panel ya da şehir açılır.
+- **Olay kartları** (`scenes/ui/EventPopup.gd`): tarihî olaylar ve karar bekleyen olaylar etkileri renkli etiketlerle, seçenekleri maliyetleriyle gösteren kartlarla gelir; kart açıkken oyun durur.
+- **Açılış ekranı**: iki sütun; ideoloji kartları (Blender ikonları ve etki etiketleri), zorluk seçimi, öğretici kutusu ve kayıtlardan devam.
+- Paneller ekranın ortasında açılır, alt çubuğun üstünde kalır; dışına tıklamak ya da Esc kapatır. Şehir paneli içeriği kadar uzar.
+
 ## Ses ve içerik
 - `autoloads/AudioManager.gd`: ses dosyası kullanmadan kodla üretilen efektler ve çağa göre değişen döngüsel müzik. **M** tuşu sesi kapatır/açar.
 - Yeni birimler: Topçu, Mekanize Piyade, Füze Bataryası. Yeni binalar: Liman, Banka, Hastane, Silah Fabrikası. Yeni teknoloji: Topçu Birlikleri.
@@ -117,7 +128,7 @@ Blender'ın Python modülü (`pip install bpy`, Python 3.13) yeterlidir:
 
 ```bash
 python tools/blender/make_map.py <proje_kökü> 1.0 20        # assets/map/world_*.jpg, provinces.png + data/map.json  (~30 dk, 4 çekirdek)
-python tools/blender/make_sprites.py <proje_kökü> all 48    # assets/sprites, assets/icons + data/sprites.json (yalnız gemi/tahkimat/diğer ikonlar: extra)
+python tools/blender/make_sprites.py <proje_kökü> all 48    # assets/sprites, assets/icons + data/sprites.json (yalnız gemi/tahkimat/diğer ikonlar: extra; arayüz ikonları: ui)
 ```
 
 - **Harita:** sabit, el yapımı görünümlü kıta: dağlar, nehirler, göller, ~77 bin ağaçlık ormanlar, şehir çevresinde tarlalar ve şehirleri bağlayan toprak yollar. 2×2 döşeme + geniş arka plan olarak render edilir; il sınırları (bükülmüş Voronoi, ~100 il) aynı betikte üretilir. Şehir konumları `data/map.json`'dan gelir, her oyunda devletlere karışık dağıtılır. Dosya yoksa eski gürültü tabanlı shader arazi kullanılır.

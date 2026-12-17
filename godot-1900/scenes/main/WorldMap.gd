@@ -359,6 +359,7 @@ func _make_production(population: int, specialty: String) -> Dictionary:
 
 var _water_mat: ShaderMaterial
 var _clouds_mat: ShaderMaterial
+var _clouds_rect: ColorRect
 
 
 func _noise_tex(freq: float, seed_v: int) -> NoiseTexture2D:
@@ -396,6 +397,8 @@ func _add_clouds() -> void:
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rect.z_index = 40
 	add_child(rect)
+	_clouds_rect = rect
+	apply_settings()
 
 
 func _update_clouds() -> void:
@@ -439,8 +442,18 @@ func season_name() -> String:
 	return ["Kış", "Kış", "İlkbahar", "İlkbahar", "İlkbahar", "Yaz", "Yaz", "Yaz", "Sonbahar", "Sonbahar", "Sonbahar", "Kış"][m]
 
 
+## Settings (Esc → Ayarlar) değişince çağrılır.
+func apply_settings() -> void:
+	day_cycle = bool(Settings.get_value("day_cycle"))
+	if _clouds_rect:
+		_clouds_rect.visible = bool(Settings.get_value("clouds"))
+	if _camera:
+		_camera.pan_speed = 900.0 * float(Settings.get_value("pan_speed"))
+
+
 func toggle_day_cycle() -> void:
 	day_cycle = not day_cycle
+	Settings.set_value("day_cycle", day_cycle)
 	GameManager.notify("Gece-gündüz döngüsü %s." % ("açık" if day_cycle else "kapalı"), "info")
 
 

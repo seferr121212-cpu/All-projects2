@@ -1494,6 +1494,124 @@ def do_plan():
             _plan_render(name, fn, size, 1.8 if name in ("finance_center", "power_plant") else 1.3)
 
 
+# --- Arayüz ikonları: ideoloji amblemleri ve menü simgeleri (assets/icons/u_*.png) -------------
+def _gear(x, y, z, r, h, teeth, mat):
+    cyl(x, y, z, r, h, mat, 32)
+    for k in range(teeth):
+        a = k * math.tau / teeth
+        box(x + (r + 0.18) * math.cos(a), y + (r + 0.18) * math.sin(a), z, 0.5, 0.42, h, mat, a)
+
+
+def _ui_democracy(mt):
+    classical(mt, dome=True)
+    cyl(0, -0.6, 9.4, 0.06, 2.4, mt["metal"], 6)
+    box(0.55, -0.6, 11.1, 1.1, 0.05, 0.7, material("flag_blue", base=(50, 110, 220)))
+
+
+def _ui_authoritarian(mt):
+    stone = material("keep", base=(120, 116, 110), tex="concrete_wall_007", tex_scale=0.5)
+    box(0, 0, 0, 7, 7, 6, stone)
+    for i in range(4):
+        for j in range(4):
+            if i in (0, 3) or j in (0, 3):
+                box(-3 + i * 2.0, -3 + j * 2.0, 6, 0.9, 0.9, 0.9, stone)
+    cyl(0, 0, 6, 1.6, 4.5, stone, 16)
+    cyl(0, 0, 10.5, 1.9, 0.6, stone, 16)
+    cyl(0, 0, 11.1, 0.07, 3.0, mt["metal"], 6)
+    box(0.7, 0, 13.3, 1.4, 0.05, 0.9, material("flag_red", base=(190, 30, 30)))
+
+
+def _ui_socialist(mt):
+    red = material("soc_red", base=(185, 35, 30), rough=0.45)
+    gold = material("soc_gold", base=(240, 190, 70), rough=0.25, metal=1.0)
+    factory(0, 1.5, 0.0, mt, np.random.default_rng(9), 0.75, 2)
+    _gear(-1.0, -4.2, 0, 2.3, 0.9, 10, gold)
+    cyl(-1.0, -4.2, 0.9, 0.8, 0.2, red, 24)
+
+
+def _ui_technocrat(mt):
+    core = material("atom_core", base=(90, 200, 255), rough=0.1, emit=1.5)
+    ring = material("atom_ring", base=(200, 220, 240), rough=0.2, metal=0.9)
+    sphere(0, 0, 3.4, 1.1, core, 3)
+    for k in range(3):
+        bpy.ops.mesh.primitive_torus_add(major_radius=3.0, minor_radius=0.12, location=(0, 0, 3.4),
+            rotation=(math.radians(70), 0, math.radians(k * 60)))
+        bpy.context.active_object.data.materials.append(ring)
+        a = k * math.tau / 3
+        sphere(3.0 * math.cos(a) * 0.5, 3.0 * math.sin(a) * 0.5, 3.4 + 2.6 * (0.5 - k * 0.5), 0.35, core, 2)
+
+
+def _ui_stats(mt):
+    cols = [(56, 130, 246), (34, 197, 94), (251, 191, 36), (239, 68, 68)]
+    for i, h in enumerate([1.6, 2.8, 2.2, 4.0]):
+        box(-2.4 + i * 1.6, 0, 0, 1.1, 1.1, h, material("bar%d" % i, base=cols[i], rough=0.4))
+    box(0, 0, 0, 7.2, 2.0, 0.15, mt["metal"])
+
+
+def _ui_log(mt):
+    gold = material("bell", base=(245, 190, 60), rough=0.2, metal=1.0)
+    cyl(0, 0, 0.5, 2.2, 3.2, gold, 32, 0.9)
+    sphere(0, 0, 3.6, 1.0, gold, 3, 0.8)
+    cyl(0, 0, 0.0, 2.35, 0.5, gold, 32)
+    sphere(0, 0, 0.0, 0.55, gold, 2)
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.45, minor_radius=0.12, location=(0, 0, 4.5), rotation=(math.radians(90), 0, math.radians(45)))
+    bpy.context.active_object.data.materials.append(gold)
+
+
+def _ui_settings(mt):
+    steel = material("gear_steel", base=(170, 178, 190), rough=0.3, metal=0.9)
+    _gear(0, 0, 0, 2.4, 0.8, 10, steel)
+    cyl(0, 0, 0.8, 0.9, 0.1, material("gear_hole", base=(30, 34, 40)), 24)
+    _gear(3.2, 2.4, 0, 1.3, 0.7, 8, material("gear_brass", base=(210, 160, 70), rough=0.3, metal=1.0))
+
+
+def _ui_trophy(mt):
+    gold = material("trophy", base=(250, 196, 60), rough=0.15, metal=1.0)
+    dark = material("trophy_base", base=(50, 40, 34), rough=0.6)
+    box(0, 0, 0, 3.2, 3.2, 1.0, dark)
+    cyl(0, 0, 1.0, 0.35, 1.6, gold, 12)
+    cyl(0, 0, 2.6, 0.8, 2.6, gold, 28, 2.1)
+    for sx in (-1, 1):
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.8, minor_radius=0.16, location=(sx * 2.1, 0, 4.0), rotation=(math.radians(90), 0, math.radians(45)))
+        bpy.context.active_object.data.materials.append(gold)
+
+
+def _ui_scroll(mt):
+    paper = material("parch", base=(232, 212, 168), rough=0.8)
+    wood = material("roll", base=(120, 74, 40), rough=0.5)
+    box(0, 0, 0.3, 5.0, 6.5, 0.08, paper)
+    for sy in (-3.3, 3.3):
+        cyl(0, sy, 0.0, 0.45, 0.0001, paper)
+        bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.55, depth=5.6, location=(0, sy, 0.55), rotation=(0, math.radians(90), 0))
+        bpy.context.active_object.data.materials.append(paper)
+        bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.22, depth=6.6, location=(0, sy, 0.55), rotation=(0, math.radians(90), 0))
+        bpy.context.active_object.data.materials.append(wood)
+    sphere(1.2, -1.4, 0.45, 0.55, material("seal", base=(170, 30, 30), rough=0.4), 2, 0.4)
+    for k in range(5):
+        box(-0.5, 2.2 - k * 0.8, 0.39, 3.0 - (k % 2) * 0.8, 0.12, 0.01, material("ink", base=(60, 45, 35)))
+
+
+UI_ICONS = {
+    "u_democracy": (_ui_democracy, 14.0, 4.6), "u_authoritarian": (_ui_authoritarian, 14.5, 5.2),
+    "u_socialist": (_ui_socialist, 17.0, 4.6), "u_technocrat": (_ui_technocrat, 9.5, 2.6),
+    "u_stats": (_ui_stats, 8.5, 1.2), "u_log": (_ui_log, 7.0, 1.6), "u_settings": (_ui_settings, 8.5, 0.6),
+    "u_trophy": (_ui_trophy, 7.5, 2.0), "u_scroll": (_ui_scroll, 9.5, 0.2),
+}
+
+
+def do_ui():
+    only = os.environ.get("UI_ONLY", "")
+    for name, (fn, width, look) in UI_ICONS.items():
+        if only and not name.startswith(only):
+            continue
+        sc, cam = reset_scene()
+        sc.objects["Ground"].hide_render = True
+        _mats.clear()
+        mt = unit_mats(M())
+        fn(mt)
+        render_sprite(sc, cam, name, width, 128, 128, look_up=look, folder=ICONS)
+
+
 if __name__ == "__main__":
     if WHAT in ("plan",):
         do_plan()
@@ -1509,6 +1627,8 @@ if __name__ == "__main__":
         do_ships()
     if WHAT in ("forts", "all", "extra"):
         do_forts()
+    if WHAT in ("ui", "all", "extra"):
+        do_ui()
     with open(META_PATH, "w") as f:
         json.dump(META, f, indent=1)
     print("SPRITES DONE")

@@ -21,54 +21,178 @@ var _ideology_ids: Array[String] = []
 
 
 func _ready() -> void:
+	Settings.apply_all()
 	_decorate()
 	for id: String in GameManager.ideologies:
 		_ideology_ids.append(id)
-		_ideology_option.add_item(GameManager.ideologies[id]["name"])
-	for d: int in GameManager.DIFFICULTY_INFO:
-		_difficulty_option.add_item(GameManager.DIFFICULTY_INFO[d]["name"], d)
-	_difficulty_option.select(GameManager.Difficulty.NORMAL)
-
-	_ideology_option.item_selected.connect(_on_ideology_selected)
-	_difficulty_option.item_selected.connect(_on_difficulty_selected)
-	_start_button.pressed.connect(_on_start_pressed)
-	_add_tutorial_option()
-	_add_load_buttons()
-
-	_on_ideology_selected(0)
-	_on_difficulty_selected(GameManager.Difficulty.NORMAL)
-
-	# Açılışta yumuşak fade-in.
-	_panel.modulate.a = 0.0
-	create_tween().tween_property(_panel, "modulate:a", 1.0, 0.5)
+	%Panel.get_parent().visible = false   # eski tek sütunlu form yerine yeni düzen
+	_build_layout()
+	_select_ideology(0)
+	_select_difficulty(GameManager.Difficulty.NORMAL)
 
 
-func _on_ideology_selected(index: int) -> void:
-	var data: Dictionary = GameManager.get_ideology(_ideology_ids[index])
-	var lines: Array[String] = [data["description"]]
-	for key: String in data["modifiers"]:
-		var pct: int = roundi((float(data["modifiers"][key]) - 1.0) * 100.0)
-		lines.append("%s%d%% %s" % ["+" if pct >= 0 else "", pct, MODIFIER_LABELS.get(key, key)])
-	_ideology_desc.text = "\n".join(lines)
-
-
-func _on_difficulty_selected(index: int) -> void:
-	var d: int = _difficulty_option.get_item_id(index)
-	_difficulty_desc.text = GameManager.DIFFICULTY_INFO[d]["description"]
-
-
+var _ideo: int = 0
+var _diff: int = GameManager.Difficulty.NORMAL
+var _ideo_cards: Array[Button] = []
+var _diff_desc: Label
 var _tutorial_check: CheckBox
+var _left: VBoxContainer
+var _right: PanelContainer
 
 
-func _add_tutorial_option() -> void:
-	var box: Node = _start_button.get_parent()
+func _build_layout() -> void:
+	var root: HBoxContainer = HBoxContainer.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.offset_left = 56.0
+	root.offset_right = -40.0
+	root.offset_top = 30.0
+	root.offset_bottom = -26.0
+	root.add_theme_constant_override("separation", 40)
+	add_child(root)
+	# Sol: başlık, tanıtım, kayıtlar
+	_left = VBoxContainer.new()
+	_left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_left.alignment = BoxContainer.ALIGNMENT_CENTER
+	_left.add_theme_constant_override("separation", 10)
+	root.add_child(_left)
+	var t: Label = UIKit.label(_left, "Yüzyılın\nDevletleri", 58, UITheme.GOLD)
+	t.add_theme_constant_override("outline_size", 10)
+	t.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
+	t.add_theme_constant_override("line_spacing", -12)
+	var sub: Label = UIKit.label(_left, "1900 – 2026  •  10 şehir devleti, tek bir yüzyıl", 18, Color("cbd5e1"))
+	sub.add_theme_constant_override("outline_size", 6)
+	sub.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
+	var feats: VBoxContainer = VBoxContainer.new()
+	feats.add_theme_constant_override("separation", 6)
+	_left.add_child(feats)
+	for f: Array in [["unit_tank", "Ordular, donanma ve sınır tahkimatları"], ["r_gold", "Ekonomi, ticaret rotaları ve krediler"],
+			["r_science", "Buhar gücünden füzyona teknoloji"], ["n_globe", "İttifaklar, casusluk ve dört zafer yolu"], ["u_stats", "Şehrini yol yol, bina bina planla"]]:
+		var h: HBoxContainer = HBoxContainer.new()
+		h.add_theme_constant_override("separation", 10)
+		feats.add_child(h)
+		UIKit.icon(h, String(f[0]), 30)
+		var fl: Label = UIKit.label(h, String(f[1]), 15, Color("e2e8f0"))
+		fl.add_theme_constant_override("outline_size", 5)
+		fl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.55))
+	var gap: Control = Control.new()
+	gap.custom_minimum_size.y = 14
+	_left.add_child(gap)
+	for slot: String in ["quick", "auto"]:
+		if not SaveGame.exists(slot):
+			continue
+		var info: String = SaveGame.describe(slot)
+		if info == "":
+			continue
+		var b: Button = Button.new()
+		b.text = ("▶  Hızlı kayda devam et\n" if slot == "quick" else "▶  Otomatik kayda devam et\n") + info
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.custom_minimum_size = Vector2(380, 54)
+		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		b.add_theme_font_size_override("font_size", 14)
+		b.add_theme_stylebox_override("normal", UITheme.box(Color(0.06, 0.08, 0.12, 0.88), 10, Color("3a4c6a"), 1, 14, 6))
+		b.add_theme_stylebox_override("hover", UITheme.box(Color(0.1, 0.14, 0.22, 0.95), 10, UITheme.GOLD.darkened(0.2), 1, 14, 6))
+		b.pressed.connect(func() -> void: SaveGame.load_game(get_tree(), slot))
+		_left.add_child(b)
+	# Sağ: yeni oyun kartı
+	_right = PanelContainer.new()
+	var st: StyleBoxFlat = UITheme.box(Color(0.05, 0.07, 0.1, 0.94), 16, Color("33445f"), 1, 22, 18)
+	st.border_width_top = 3
+	st.border_color = UITheme.GOLD.darkened(0.25)
+	st.shadow_color = Color(0, 0, 0, 0.55)
+	st.shadow_size = 24
+	_right.add_theme_stylebox_override("panel", st)
+	_right.custom_minimum_size.x = 600
+	_right.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	root.add_child(_right)
+	var v: VBoxContainer = VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	_right.add_child(v)
+	UIKit.label(v, "YENİ OYUN", 13, UITheme.GOLD.darkened(0.1))
+	UIKit.label(v, "Yönetim biçimini seç", 22, Color("f1f5f9"))
+	var grid: GridContainer = UIKit.grid(v, 2, 8)
+	for i: int in _ideology_ids.size():
+		_ideo_cards.append(_ideology_card(grid, i))
+	UIKit.label(v, "Zorluk", 16, Color("f1f5f9"))
+	var names: Array = []
+	for d: int in GameManager.DIFFICULTY_INFO:
+		names.append(GameManager.DIFFICULTY_INFO[d]["name"])
+	UIKit.segmented(v, names, _diff, func(i: int) -> void: _select_difficulty(i))
+	_diff_desc = UIKit.label(v, "", 13, UITheme.TEXT_DIM)
 	_tutorial_check = CheckBox.new()
 	_tutorial_check.text = "Öğreticiyi göster (adım adım anlatım)"
 	var cfg: ConfigFile = ConfigFile.new()
 	cfg.load(SETTINGS)
 	_tutorial_check.button_pressed = not bool(cfg.get_value("game", "tutorial_done", false))
-	box.add_child(_tutorial_check)
-	box.move_child(_tutorial_check, _start_button.get_index())
+	v.add_child(_tutorial_check)
+	var start: Button = Button.new()
+	start.text = "Oyuna Başla  ▶"
+	start.custom_minimum_size.y = 54
+	start.add_theme_font_size_override("font_size", 21)
+	start.add_theme_stylebox_override("normal", UITheme.box(Color("2563eb"), 10, Color("60a5fa"), 1))
+	start.add_theme_stylebox_override("hover", UITheme.box(Color("3b82f6"), 10, Color("93c5fd"), 1))
+	start.add_theme_stylebox_override("pressed", UITheme.box(Color("1d4ed8"), 10, Color("60a5fa"), 1))
+	start.pressed.connect(_on_start_pressed)
+	v.add_child(start)
+	for n: Control in [_left, _right]:
+		n.modulate.a = 0.0
+		create_tween().tween_property(n, "modulate:a", 1.0, 0.6)
+
+
+func _ideology_card(parent: Node, i: int) -> Button:
+	var id: String = _ideology_ids[i]
+	var data: Dictionary = GameManager.get_ideology(id)
+	var b: Button = Button.new()
+	b.toggle_mode = true
+	b.custom_minimum_size = Vector2(272, 116)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.add_theme_stylebox_override("normal", UITheme.box(Color("131b29"), 10, Color("2c3a50"), 1, 8, 6))
+	b.add_theme_stylebox_override("hover", UITheme.box(Color("1a2438"), 10, Color("4a5f84"), 1, 8, 6))
+	var sel: StyleBoxFlat = UITheme.box(Color("1b2c4c"), 10, UITheme.GOLD, 2, 8, 6)
+	b.add_theme_stylebox_override("pressed", sel)
+	b.add_theme_stylebox_override("hover_pressed", sel)
+	b.tooltip_text = String(data["description"])
+	b.pressed.connect(func() -> void: _select_ideology(i))
+	parent.add_child(b)
+	var m: MarginContainer = MarginContainer.new()
+	m.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for side: String in ["left", "right", "top", "bottom"]:
+		m.add_theme_constant_override("margin_" + side, 8)
+	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(m)
+	var h: HBoxContainer = HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	m.add_child(h)
+	UIKit.icon(h, "u_" + id, 70)
+	var v: VBoxContainer = VBoxContainer.new()
+	v.add_theme_constant_override("separation", 3)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(v)
+	UIKit.label(v, String(data["name"]), 18, Color.WHITE).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var chips: HFlowContainer = HFlowContainer.new()
+	chips.add_theme_constant_override("h_separation", 4)
+	chips.add_theme_constant_override("v_separation", 3)
+	chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(chips)
+	for key: String in data["modifiers"]:
+		var pct: int = roundi((float(data["modifiers"][key]) - 1.0) * 100.0)
+		var good: bool = pct >= 0 if key != "unit_cost" else pct <= 0
+		var c: PanelContainer = UIKit.chip(chips, "%s%d%% %s" % ["+" if pct >= 0 else "", pct, MODIFIER_LABELS.get(key, key)], UIKit.GOOD if good else UIKit.BAD)
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return b
+
+
+func _select_ideology(i: int) -> void:
+	_ideo = i
+	for k: int in _ideo_cards.size():
+		_ideo_cards[k].button_pressed = k == i
+
+
+func _select_difficulty(i: int) -> void:
+	_diff = i
+	if _diff_desc:
+		_diff_desc.text = GameManager.DIFFICULTY_INFO[i]["description"]
 
 
 func _on_start_pressed() -> void:
@@ -78,9 +202,7 @@ func _on_start_pressed() -> void:
 		cfg.load(SETTINGS)
 		cfg.set_value("game", "tutorial_done", true)   # sonraki oyunlarda varsayılan kapalı
 		cfg.save(SETTINGS)
-	var ideology_id: String = _ideology_ids[_ideology_option.selected]
-	var difficulty: int = _difficulty_option.get_selected_id()
-	GameManager.start_new_game(ideology_id, difficulty as GameManager.Difficulty)
+	GameManager.start_new_game(_ideology_ids[_ideo], _diff as GameManager.Difficulty)
 	get_tree().change_scene_to_file(WORLD_MAP_SCENE)
 
 
