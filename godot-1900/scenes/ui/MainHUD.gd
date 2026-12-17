@@ -256,13 +256,18 @@ func is_city_view_open() -> bool:
 
 func _add_save_buttons() -> void:
 	var bar: Node = _pause_button.get_parent()
-	for it: Array in [["Kaydet", "Hızlı kayıt [F5]", _quick_save], ["Yükle", "Hızlı kaydı yükle [F9]", _quick_load]]:
+	for it: Array in [["🌓", "Gece-gündüz döngüsü aç/kapa [N]", _toggle_day], ["Kaydet", "Hızlı kayıt [F5]", _quick_save], ["Yükle", "Hızlı kaydı yükle [F9]", _quick_load]]:
 		var b: Button = Button.new()
 		b.text = String(it[0])
 		b.tooltip_text = String(it[1])
 		b.pressed.connect(it[2])
 		bar.add_child(b)
 		bar.move_child(b, 0)
+
+
+func _toggle_day() -> void:
+	if _map and _map.has_method("toggle_day_cycle"):
+		_map.toggle_day_cycle()
 
 
 func _quick_save() -> void:
@@ -288,6 +293,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_toggle_panel("diplomacy")
 		KEY_B:
 			_toggle_panel("border")
+		KEY_N:
+			_toggle_day()
 		KEY_E:
 			_toggle_panel("economy")
 		KEY_K:
@@ -621,6 +628,10 @@ func _rebuild_province_panel() -> void:
 
 func _refresh_date() -> void:
 	_date_label.text = GameManager.get_date_string()
+	if _map and _map.has_method("season_name"):
+		var sn: String = _map.season_name()
+		_date_label.text = "%s %s" % [{ "Kış": "❄", "İlkbahar": "🌱", "Yaz": "☀", "Sonbahar": "🍂" }[sn], _date_label.text]
+		_date_label.tooltip_text = sn
 	_era_label.text = TechManager.get_era_name()
 
 

@@ -291,3 +291,22 @@ func _veh(pos: Vector2, dir: Vector2, ln: float, w: float, col: Color) -> void:
 	_anim.draw_colored_polygon(PackedVector2Array([pos - f - s + Vector2(2, 2), pos + f - s + Vector2(2, 2), pos + f + s + Vector2(2, 2), pos - f + s + Vector2(2, 2)]), Color(0, 0, 0, 0.3))
 	_anim.draw_colored_polygon(PackedVector2Array([pos - f - s, pos + f - s, pos + f + s, pos - f + s]), col)
 	_anim.draw_colored_polygon(PackedVector2Array([pos + f * 0.2 - s * 0.8, pos + f * 0.8 - s * 0.8, pos + f * 0.8 + s * 0.8, pos + f * 0.2 + s * 0.8]), col.lightened(0.35))
+
+
+## Gece aydınlatması için yol boyunca örnek noktalar (ana hatlarda daha sık).
+func lamp_points(step: float) -> PackedVector2Array:
+	var out: PackedVector2Array = PackedVector2Array()
+	for ek: String in _edges:
+		var e: Dictionary = _edges[ek]
+		var pts: PackedVector2Array = _curve(e)
+		var s: float = step * (0.6 if int(e["use"]) >= 2 else 1.0)
+		var acc: float = s * 0.5
+		for i: int in range(1, pts.size()):
+			var a: Vector2 = pts[i - 1]
+			var b: Vector2 = pts[i]
+			var l: float = a.distance_to(b)
+			while acc < l:
+				out.append(a.lerp(b, acc / l))
+				acc += s
+			acc -= l
+	return out

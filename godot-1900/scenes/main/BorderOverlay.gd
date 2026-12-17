@@ -3,7 +3,8 @@ extends Node2D
 ## uluslararası sınırlar (savaştakiler kırmızı), ince il sınırları, tahkimat kalkanları,
 ## cephe ordusu sancakları ve sınır muharebesi parlamaları.
 
-const FILL_ALPHA: float = 0.13
+const FILL_ALPHA: float = 0.08
+const GLOW_ALPHA: float = 0.34
 const WAR_COLOR: Color = Color(0.85, 0.12, 0.1, 0.9)
 
 var selected: int = -1:
@@ -18,10 +19,16 @@ var _zoom_bucket: int = -99
 var _zoom: float = 1.0
 var _flashes: Array[Dictionary] = []   # { pos, t, def }
 var _font: Font
+var _dash: Texture2D
 
 
 func _ready() -> void:
 	_font = ThemeDB.fallback_font
+	var img: Image = Image.create(24, 4, false, Image.FORMAT_RGBA8)
+	for x: int in 24:
+		for y: int in 4:
+			img.set_pixel(x, y, Color(1, 1, 1, 1.0 if x < 13 else 0.0))
+	_dash = ImageTexture.create_from_image(img)
 	for p: Dictionary in BorderManager.provinces:
 		var poly: Polygon2D = Polygon2D.new()
 		poly.polygon = p["poly"]
@@ -80,6 +87,10 @@ func _rebuild_lines() -> void:
 	for c: Node in _lines_root.get_children():
 		c.queue_free()
 	var inset: float = _w(2.6)
+	# Ülke içine doğru sönen renk bandı: sınırlar uzaktan da renkli kuşak gibi okunur.
+	var glow_w: float = clampf(_w(26.0), 34.0, 150.0)
+	var gv: PackedVector2Array = PackedVector2Array()
+	var gc: PackedColorArray = PackedColorArray()
 	for p: Dictionary in BorderManager.provinces:
 		var pid: int = p["id"]
 		var me: int = BorderManager.owner_of(pid)
@@ -126,6 +137,7 @@ func _rebuild_lines() -> void:
 				continue
 			var pts: PackedVector2Array = PackedVector2Array()
 			var pts_in: PackedVector2Array = PackedVector2Array()
+			var pts_g: PackedVector2Array = PackedVector2Array()
 			for r: int in run.size() + 1:
 				var vi: int = (run[0] + r) % n
 				pts.append(poly[vi])
@@ -137,16 +149,41 @@ func _rebuild_lines() -> void:
 					var d: Vector2 = (sb - sa).normalized()
 					nrm += Vector2(-d.y, d.x) * sgn
 				pts_in.append(poly[vi] + nrm.normalized() * inset)
+				pts_g.append(poly[vi] + nrm.normalized() * glow_w)
 			if c == "p":
-				_add_line(pts, _w(1.1), Color(1, 1, 1, 0.16))
+				var dl: Line2D = _add_line(pts, _w(1.3), Color(1, 1, 1, 0.22))
+				dl.texture = _dash
+				dl.texture_mode = Line2D.LINE_TEXTURE_TILE
+				dl.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+				dl.begin_cap_mode = Line2D.LINE_CAP_NONE
+				dl.end_cap_mode = Line2D.LINE_CAP_NONE
 			else:
 				var other: int = int(c.substr(2))
 				var war: bool = DiplomacyManager.is_at_war(me, other)
+				var col: Color = _faction_color(me)
+				if war:
+					col = col.lerp(WAR_COLOR, 0.45)
+				var c0: Color = Color(col.r, col.g, col.b, GLOW_ALPHA)
+				var c1: Color = Color(col.r, col.g, col.b, 0.0)
+				for q: int in range(1, pts.size()):
+					gv.append_array([pts[q - 1], pts[q], pts_g[q], pts[q - 1], pts_g[q], pts_g[q - 1]])
+					gc.append_array([c0, c0, c1, c0, c1, c1])
 				_add_line(pts, _w(4.6), WAR_COLOR if war else Color(0.04, 0.05, 0.08, 0.6))
 				_add_line(pts_in, _w(2.4), _faction_color(me).lightened(0.25))
+	if not gv.is_empty():
+		var arr: Array = []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = gv
+		arr[Mesh.ARRAY_COLOR] = gc
+		var mesh: ArrayMesh = ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		var mi: MeshInstance2D = MeshInstance2D.new()
+		mi.mesh = mesh
+		_lines_root.add_child(mi)
+		_lines_root.move_child(mi, 0)
 
 
-func _add_line(pts: PackedVector2Array, width: float, color: Color) -> void:
+func _add_line(pts: PackedVector2Array, width: float, color: Color) -> Line2D:
 	var l: Line2D = Line2D.new()
 	l.points = pts
 	l.width = width
@@ -156,6 +193,7 @@ func _add_line(pts: PackedVector2Array, width: float, color: Color) -> void:
 	l.end_cap_mode = Line2D.LINE_CAP_ROUND
 	l.antialiased = true
 	_lines_root.add_child(l)
+	return l
 
 
 func _draw() -> void:

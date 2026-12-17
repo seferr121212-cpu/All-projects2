@@ -11,6 +11,13 @@ const ARMY_SCENE: PackedScene = preload("res://scenes/entities/Army.tscn")
 const BORDER_OVERLAY: GDScript = preload("res://scenes/main/BorderOverlay.gd")
 const FLEET_LAYER: GDScript = preload("res://scenes/main/FleetLayer.gd")
 const WORLD_ROADS: GDScript = preload("res://scenes/main/WorldRoads.gd")
+const WORLD_LIFE: GDScript = preload("res://scenes/main/WorldLife.gd")
+const NIGHT_LIGHTS: GDScript = preload("res://scenes/main/NightLights.gd")
+## Gece-gündüz döngüsü (gerçek saniye; oyun duraklayınca durur).
+const DAY_LENGTH: float = 90.0
+const SKY_NIGHT: Color = Color(0.4, 0.46, 0.7)
+const SKY_DUSK: Color = Color(1.0, 0.74, 0.56)
+const SKY_DAWN: Color = Color(0.93, 0.78, 0.8)
 const CITY_COUNT: int = 10
 const ERA_TINTS: Array[Color] = [Color(1.0, 0.93, 0.80), Color(0.96, 0.95, 0.92), Color(0.93, 0.96, 1.0), Color(1.0, 1.0, 1.0)]
 const MAP_SIZE: Vector2 = Vector2(8000, 4800)
@@ -55,7 +62,8 @@ func _ready() -> void:
 		_apply_load()
 	_hud.bind_map(self)
 	_camera.focus_on(_player_focus())
-	_tint.color = ERA_TINTS[TechManager.get_era_index()]
+	_era_tint = ERA_TINTS[TechManager.get_era_index()]
+	_tint.color = _era_tint
 	GameManager.month_passed.connect(_on_month_tint)
 	MilitaryManager.army_spawned.connect(_on_army_spawned)
 	MilitaryManager.army_removed.connect(_on_army_removed)
@@ -89,12 +97,14 @@ func _player_focus() -> Vector2:
 ## Çağ atmosferi: 1900'ün sıcak sepyası → modern çağın berrak tonu.
 func _on_month_tint(_y: int, _m: int) -> void:
 	var target: Color = ERA_TINTS[TechManager.get_era_index()]
-	if not _tint.color.is_equal_approx(target):
-		create_tween().tween_property(_tint, "color", target, 2.5)
+	if not _era_tint.is_equal_approx(target):
+		create_tween().tween_property(self, "_era_tint", target, 2.5)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_update_clouds()
+	_update_seasons()
+	_update_sky(delta)
 	for id: int in _army_nodes:
 		if MilitaryManager.armies.has(id):
 			(_army_nodes[id] as ArmyMarker).update_from(MilitaryManager.armies[id])
@@ -289,6 +299,18 @@ func _spawn_cities() -> void:
 		roads.name = "Roads"
 		add_child(roads)
 		move_child(roads, _terrain.get_index() + 1)
+		var life: Node2D = WORLD_LIFE.new()
+		life.name = "Life"
+		add_child(life)
+		var layer: CanvasLayer = CanvasLayer.new()
+		layer.name = "NightLayer"
+		layer.layer = 1
+		layer.follow_viewport_enabled = true
+		add_child(layer)
+		_lights = NIGHT_LIGHTS.new()
+		_lights.set("map", self)
+		layer.add_child(_lights)
+		_hud.layer = maxi(_hud.layer, 2)
 	_add_clouds()
 
 
@@ -382,3 +404,70 @@ func _update_clouds() -> void:
 	var z: float = _camera.zoom.x
 	_clouds_mat.set_shader_parameter("cloud_vis", clampf((0.55 - z) / 0.33, 0.0, 1.0) * 0.45)
 	_clouds_mat.set_shader_parameter("shadow_vis", 0.2 if z > 0.3 else 0.14)
+
+
+# --- Mevsimler ve gece-gündüz -------------------------------------------------------------
+
+var _era_tint: Color = Color.WHITE
+var _lights: Node2D
+var day_cycle: bool = true
+var _day_phase: float = 0.25      # 0..0.6 gündüz, gün batımı, gece 0.68..0.92, şafak
+var _cycle_blend: float = 1.0
+var night_amount: float = 0.0
+
+
+func _bump(x: float, c: float, w: float) -> float:
+	var d: float = absf(x - c)
+	d = minf(d, 12.0 - d)   # yıl döngüsü
+	return smoothstep(0.0, 1.0, clampf(1.0 - d / w, 0.0, 1.0))
+
+
+## Ay kesirli olarak ilerler: kar Aralık-Şubat, ilkbahar Mart-Mayıs, yaz kuraklığı, sonbahar yaprakları.
+func _update_seasons() -> void:
+	if _water_mat == null:
+		return
+	var m: float = fposmod(GameManager.game_year, 1.0) * 12.0
+	var cyc: float = cos((m - 0.6) / 12.0 * TAU)
+	_water_mat.set_shader_parameter("snow", smoothstep(0.5, 0.92, cyc))
+	_water_mat.set_shader_parameter("spring", _bump(m, 4.0, 1.7))
+	_water_mat.set_shader_parameter("summer", _bump(m, 7.2, 1.6))
+	_water_mat.set_shader_parameter("autumn", _bump(m, 9.4, 1.6))
+
+
+func season_name() -> String:
+	var m: int = GameManager.get_month()
+	return ["Kış", "Kış", "İlkbahar", "İlkbahar", "İlkbahar", "Yaz", "Yaz", "Yaz", "Sonbahar", "Sonbahar", "Sonbahar", "Kış"][m]
+
+
+func toggle_day_cycle() -> void:
+	day_cycle = not day_cycle
+	GameManager.notify("Gece-gündüz döngüsü %s." % ("açık" if day_cycle else "kapalı"), "info")
+
+
+## Gökyüzü rengi ve gece oranı (0..1) verilen evre için.
+func _sky(p: float) -> Array:
+	if p < 0.6:
+		return [Color.WHITE, 0.0]
+	if p < 0.68:
+		var t: float = (p - 0.6) / 0.08
+		if t < 0.5:
+			return [Color.WHITE.lerp(SKY_DUSK, t * 2.0), t * 0.4]
+		return [SKY_DUSK.lerp(SKY_NIGHT, (t - 0.5) * 2.0), 0.2 + (t - 0.5) * 1.6]
+	if p < 0.92:
+		return [SKY_NIGHT, 1.0]
+	var u: float = (p - 0.92) / 0.08
+	if u < 0.5:
+		return [SKY_NIGHT.lerp(SKY_DAWN, u * 2.0), 1.0 - u * 1.4]
+	return [SKY_DAWN.lerp(Color.WHITE, (u - 0.5) * 2.0), 0.3 - (u - 0.5) * 0.6]
+
+
+func _update_sky(delta: float) -> void:
+	if not (GameManager.paused or GameManager.ended):
+		_day_phase = fposmod(_day_phase + delta / DAY_LENGTH, 1.0)
+	_cycle_blend = move_toward(_cycle_blend, 1.0 if day_cycle else 0.0, delta * 0.8)
+	var sky: Array = _sky(_day_phase)
+	var col: Color = Color.WHITE.lerp(sky[0], _cycle_blend)
+	night_amount = clampf(float(sky[1]), 0.0, 1.0) * _cycle_blend
+	_tint.color = Color(_era_tint.r * col.r, _era_tint.g * col.g, _era_tint.b * col.b)
+	if _lights:
+		_lights.set("night", night_amount)

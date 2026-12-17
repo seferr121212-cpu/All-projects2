@@ -26,6 +26,10 @@ var _usprites: Dictionary = {}     # oid -> Sprite2D
 var _extent: Vector2 = Vector2(196, 98)
 var _urban_dirty: bool = false
 var _urban_wait: float = 0.0
+## Canlı dünya katmanları için (yerel koordinat): baca dumanı, gece ışıkları, havalimanı.
+var smoke_points: PackedVector2Array = PackedVector2Array()
+var light_points: PackedVector3Array = PackedVector3Array()   # (x, y, parlaklık)
+var airport_point: Vector2 = Vector2.INF
 
 
 func setup(id: int, display_name: String) -> void:
@@ -231,6 +235,7 @@ func _rebuild_urban() -> void:
 		var size: int = int(o["size"])
 		spr.position = _uloc(Vector2(o["pos"]) + Vector2(size, size) * 0.5)
 		spr.modulate = Color(1, 1, 1) if o["done"] else Color(1.0, 0.85, 0.6, 0.55)
+	_collect_life_points(p)
 	# Kapsam: yolların dış sınırı (halka, etiket ve tıklama alanı)
 	var ex: Vector2 = Vector2(150, 75)
 	for t: Vector2i in p["roads"]:
@@ -243,6 +248,35 @@ func _rebuild_urban() -> void:
 	_label.position.y = _extent.y + 8.0
 	_ground.queue_redraw()
 	queue_redraw()
+
+
+const SMOKE_IDS: Array[String] = ["factory", "mega_factory", "coal_plant", "power_plant", "arms_factory"]
+
+
+func _collect_life_points(p: Dictionary) -> void:
+	smoke_points = PackedVector2Array()
+	light_points = PackedVector3Array()
+	airport_point = Vector2.INF
+	for oid: int in p["objs"]:
+		var o: Dictionary = p["objs"][oid]
+		if not o["done"]:
+			continue
+		var size: int = int(o["size"])
+		var at: Vector2 = _uloc(Vector2(o["pos"]) + Vector2(size, size) * 0.5)
+		var id: String = String(o["id"])
+		var w: float = 0.6
+		if o["kind"] == "z":
+			var lv: int = int(o["level"])
+			w = 0.35 + 0.22 * lv if id != "i" else 0.4
+			if id == "i" and (oid % 2 == 0 or lv >= 2):
+				smoke_points.append(at + Vector2(4, -10.0 - 5.0 * lv))
+		elif id in SMOKE_IDS:
+			smoke_points.append(at + Vector2(-4, -22.0 - 4.0 * size))
+			w = 0.7
+		elif id == "airport":
+			airport_point = at
+			w = 1.2
+		light_points.append(Vector3(at.x, at.y - 4.0, w * (0.8 + 0.25 * size)))
 
 
 func _plan_sprite(o: Dictionary) -> String:
