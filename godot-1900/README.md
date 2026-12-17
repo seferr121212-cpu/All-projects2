@@ -21,6 +21,11 @@ Fazlar 1–5 oynanabilir prototip; Blender görselleri, iller, sınır güvenli�
 - **Arazi:** `scenes/main/Terrain.gd` + `Terrain.gdshader` — gürültüden üretilen yükseklik/nem haritası, fotoğraf dokulu biyomlar, animasyonlu su, ağaç/kaya dağılımı.
 - **Eski Godot pişiricisi:** `tools/Bake.tscn` yalnızca yedek arazinin ağaç/kaya sprite'ları içindir (şehir ve birimler artık Blender'dan gelir; bunu çalıştırmak Blender sprite'larının üzerine yazar):
   `xvfb-run -a godot --path . --rendering-driver opengl3 res://tools/Bake.tscn`
+- **Dünya haritası (canlı katmanlar):**
+  - **Şehir dokusu** (`scenes/entities/City.gd`): her şehrin şehir planı haritada minyatür olarak çizilir (yollar, arsalar, ev, apartman, fabrika, gökdelen, santral, havalimanı…). Plan büyüdükçe, binalar seviye atladıkça ve çağ değiştikçe şehir haritada da büyür: 1900'ün kasabaları 1960'larda gökdelenli metropollere dönüşür.
+  - **Şehirler arası ulaşım** (`scenes/main/WorldRoads.gd`): il merkezleri üzerinden en ucuz rotalar (dağlar pahalı). Görünüm çağa göre değişir: toprak yol → asfalt → refüjlü otoyol. Ana hatlara demiryolu eşlik eder. Yollarda atlı arabalar, sonra otomobil ve kamyonlar; raylarda trenler (1900'de buharlı, dumanlı) hareket eder.
+  - **Su** (`MapWater.gdshader`): Blender döşemelerindeki deniz ve nehirlerde dalga ışığı ve güneş parıltısı. Uzaktan bakınca karıncalanmasın diye söner.
+  - **Bulutlar** (`Clouds.gdshader`): yakında yalnız sürüklenen bulut gölgeleri görünür, uzaklaştıkça bulutlar belirir.
 - **Lisans:** `assets/textures` dokuları [Poly Haven](https://polyhaven.com) kaynaklıdır, CC0. Büyük 3D modeller (`assets/models/`) depoya dahil değildir.
 
 ## İller ve sınır güvenliği (`autoloads/BorderManager.gd`)

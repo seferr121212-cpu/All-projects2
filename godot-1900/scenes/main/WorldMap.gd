@@ -10,6 +10,7 @@ const CITY_SCENE: PackedScene = preload("res://scenes/entities/City.tscn")
 const ARMY_SCENE: PackedScene = preload("res://scenes/entities/Army.tscn")
 const BORDER_OVERLAY: GDScript = preload("res://scenes/main/BorderOverlay.gd")
 const FLEET_LAYER: GDScript = preload("res://scenes/main/FleetLayer.gd")
+const WORLD_ROADS: GDScript = preload("res://scenes/main/WorldRoads.gd")
 const CITY_COUNT: int = 10
 const ERA_TINTS: Array[Color] = [Color(1.0, 0.93, 0.80), Color(0.96, 0.95, 0.92), Color(0.93, 0.96, 1.0), Color(1.0, 1.0, 1.0)]
 const MAP_SIZE: Vector2 = Vector2(8000, 4800)
@@ -93,6 +94,7 @@ func _on_month_tint(_y: int, _m: int) -> void:
 
 
 func _process(_delta: float) -> void:
+	_update_clouds()
 	for id: int in _army_nodes:
 		if MilitaryManager.armies.has(id):
 			(_army_nodes[id] as ArmyMarker).update_from(MilitaryManager.armies[id])
@@ -228,6 +230,7 @@ func _load_baked_map() -> bool:
 		spr.scale = (Vector2(float(rect[2]), float(rect[3])) + Vector2(1.5, 1.5)) / spr.texture.get_size()
 		spr.z_index = layer[2]
 		spr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		spr.material = _water_material()
 		_terrain.add_child(spr)
 	return true
 
@@ -279,6 +282,14 @@ func _spawn_cities() -> void:
 		city.setup(d["id"], d["name"])
 		cities.append(city)
 	CityPlanner.setup_player_cities()
+	for c: City in cities:
+		c.refresh()   # plan dokusu
+	if not _map_data.is_empty():
+		var roads: Node2D = WORLD_ROADS.new()
+		roads.name = "Roads"
+		add_child(roads)
+		move_child(roads, _terrain.get_index() + 1)
+	_add_clouds()
 
 
 ## Rastgele ama birbirine MIN_CITY_DISTANCE'tan yakın olmayan konumlar.
@@ -320,3 +331,54 @@ func _make_production(population: int, specialty: String) -> Dictionary:
 		"oil": p["gold"] += 3.5
 		"scholars": p["science"] += 2.0
 	return p
+
+
+# --- Atmosfer: hareketli su ve bulutlar ---------------------------------------------------
+
+var _water_mat: ShaderMaterial
+var _clouds_mat: ShaderMaterial
+
+
+func _noise_tex(freq: float, seed_v: int) -> NoiseTexture2D:
+	var n: FastNoiseLite = FastNoiseLite.new()
+	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	n.frequency = freq
+	n.seed = seed_v
+	n.fractal_octaves = 4
+	var t: NoiseTexture2D = NoiseTexture2D.new()
+	t.width = 512
+	t.height = 512
+	t.seamless = true
+	t.generate_mipmaps = true
+	t.noise = n
+	return t
+
+
+func _water_material() -> ShaderMaterial:
+	if _water_mat == null:
+		_water_mat = ShaderMaterial.new()
+		_water_mat.shader = load("res://scenes/main/MapWater.gdshader")
+		_water_mat.set_shader_parameter("noise_tex", _noise_tex(0.012, 77))
+	return _water_mat
+
+
+func _add_clouds() -> void:
+	_clouds_mat = ShaderMaterial.new()
+	_clouds_mat.shader = load("res://scenes/main/Clouds.gdshader")
+	_clouds_mat.set_shader_parameter("noise_tex", _noise_tex(0.006, 1913))
+	var rect: ColorRect = ColorRect.new()
+	rect.name = "Clouds"
+	rect.position = Vector2(-1500, -1200)
+	rect.size = MAP_SIZE + Vector2(3000, 2400)
+	rect.material = _clouds_mat
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rect.z_index = 40
+	add_child(rect)
+
+
+func _update_clouds() -> void:
+	if _clouds_mat == null:
+		return
+	var z: float = _camera.zoom.x
+	_clouds_mat.set_shader_parameter("cloud_vis", clampf((0.55 - z) / 0.33, 0.0, 1.0) * 0.45)
+	_clouds_mat.set_shader_parameter("shadow_vis", 0.2 if z > 0.3 else 0.14)

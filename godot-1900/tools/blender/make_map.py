@@ -373,7 +373,7 @@ forest = smooth(-0.04, 0.12, M) * smooth(WATER_Z + 0.12, WATER_Z + 0.25, H) * sm
 w_farm = smooth(480, 300, city_d) * smooth(130, 190, city_d) * smooth(-0.15, 0.1, perlin(WX / 260.0 + 3.3, WY / 260.0 - 1.7)) * smooth(WATER_Z + 0.05, WATER_Z + 0.15, H)
 w_rock = np.clip(smooth(1.2, 2.0, H) + smooth(3.0, 6.0, slope), 0, 1)
 w_snow = smooth(2.3, 2.8, H + perlin(WX / 160.0, WY / 160.0) * 0.25)
-w_town = smooth(190, 110, city_d)
+w_town = np.zeros_like(city_d)   # şehir dokusu ve yollar oyunda dinamik çizilir (City.gd, WorldRoads.gd)
 # Toprak yollar: her şehri en yakın iki şehre bağla
 road_d = np.full_like(WX, 1e9)
 _links = set()
@@ -385,7 +385,7 @@ for i_, j_ in _links:
     pts_ = meander([CITIES[i_], CITIES[j_]], 100 + i_ * 10 + j_)
     for (ax, ay), (bx, by) in zip(pts_[:-1], pts_[1:]):
         road_d = np.minimum(road_d, seg_dist(WX, WY, ax, ay, bx, by))
-w_road = smooth(9.0, 4.0, road_d) * smooth(WATER_Z + 0.02, WATER_Z + 0.08, H)
+w_road = np.zeros_like(road_d)
 
 verts = np.zeros((N * N, 3), np.float32)
 verts[:, 0] = (FX * S).ravel()
