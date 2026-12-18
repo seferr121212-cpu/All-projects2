@@ -6,7 +6,7 @@ extends Node
 signal changed
 
 const RANKS: Array[String] = ["Tuğgeneral", "Tümgeneral", "Korgeneral", "Orgeneral", "Mareşal"]
-const RANK_XP: Array[int] = [0, 30, 80, 160, 300]
+const RANK_XP: Array[int] = [0, 24, 60, 120, 220]
 const SKILL_MAX: int = 6
 const RETIRE_AGE: int = 67
 const TRAITS: Dictionary = {
@@ -351,10 +351,22 @@ func _on_month(y: int, m: int) -> void:
 		var fa: String = g["assign"]
 		if fa.begins_with("front:") and not DiplomacyManager.is_alive(int(fa.substr(6))):
 			g["assign"] = "reserve"
+		# Savaşta görev başındaki komutan her ay tecrübe kazanır.
+		if fa.begins_with("front:") and DiplomacyManager.is_at_war(f, int(fa.substr(6))):
+			_gain(g, 1)
+		elif fa == "army" and MilitaryManager.armies.has(int(g["army"])):
+			_gain(g, 2)
 		if m == 0 and age(g) >= RETIRE_AGE:
 			if f == GameManager.PLAYER_ID:
 				GameManager.notify("🎖 %s %d yaşında emekliye ayrıldı." % [title(g), age(g)], "info")
 			dismiss(id)
+	# Komutansız kalan devlet: kurmaylardan biri ücretsiz tuğgeneralliğe terfi eder.
+	for f: int in DiplomacyManager.alive_factions():
+		if of(f).is_empty():
+			var ng: Dictionary = _create(f)
+			if f == GameManager.PLAYER_ID:
+				ng["assign"] = "army"
+				GameManager.notify("🎖 Kurmay subay %s tuğgeneralliğe terfi etti." % ng["name"], "info")
 	_ai()
 
 
@@ -363,8 +375,9 @@ func _ai() -> void:
 		if f == GameManager.PLAYER_ID:
 			continue
 		var gs: Array = of(f)
-		if gs.size() < 2 and can_recruit(f) == "":
-			recruit(f)
+		if gs.size() < 2 and of(f).size() < max_generals(f) and float(EconomyManager.faction_totals(f)["gold"]) >= recruit_cost(f) * 0.5:
+			EconomyManager.spend(f, { "gold": recruit_cost(f) * 0.5 })
+			_create(f)
 			gs = of(f)
 		if gs.is_empty():
 			continue

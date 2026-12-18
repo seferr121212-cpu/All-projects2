@@ -32,6 +32,29 @@ static func manage(cid: int) -> void:
 	if actions < MAX_ACTIONS and s["water_sup"] < s["water_use"] * 1.1:
 		if _build(cid, "water_tower", CityPlanner.find_spot(cid, "water_tower"), log, "Su açığı"):
 			actions += 1
+	# 1b) Çöp ve cenaze kapasitesi: üretim kapasiteye yaklaştıysa ya da depolama dolduysa.
+	for kind: Array in [["garbage", "garbage_prod", "garbage_cap"], ["death", "death_prod", "death_cap"]]:
+		if actions >= MAX_ACTIONS:
+			break
+		var need_more: bool = float(s.get(kind[1], 0.0)) > float(s.get(kind[2], 0.0)) * 0.85 \
+			or float(s.get("coverage", {}).get(kind[0], 1.0)) < 0.88 or int(s.get("full_sites", 0)) > 0
+		if need_more and _queue_free(c):
+			var gb: String = _service_bid(cid, kind[0])
+			if not _rich(f, 400.0):
+				gb = "landfill" if kind[0] == "garbage" else "cemetery"
+			# Dolmuş depolama alanı / mezarlık kapatılır, yeri yeni tesise açılır.
+			for oid: int in p["objs"].keys():
+				var fo: Dictionary = p["objs"][oid]
+				if fo["kind"] == "b" and fo["done"] and CityPlanner.pdef(String(fo["id"])).get("service", "") == kind[0] \
+						and CityPlanner.landfill_fill(fo) >= 1.0:
+					CityPlanner.bulldoze(cid, [fo["pos"]] as Array[Vector2i])
+					_note(log, "Dolan %s kapatıldı" % String(GameManager.buildings[fo["id"]]["name"]).to_lower())
+					break
+			var spot: Vector2i = _coverage_spot(cid, p, gb, "r") if gb != "" else Vector2i(-1, -1)
+			if spot.x < 0 and gb != "":
+				spot = CityPlanner.find_spot(cid, gb)
+			if gb != "" and _build(cid, gb, spot, log, "%s kapasitesi yetersiz" % CityPlanner.SERVICE_NAMES[kind[0]], true):
+				actions += 1
 	# 2) Bölgeleme: talep var ama boş arsa azsa yeni bölge aç; yer kalmadıysa yol ağını genişlet.
 	for kind: String in ["r", "c", "i"]:
 		if actions >= MAX_ACTIONS:
@@ -106,7 +129,7 @@ static func _queue_free(c: Dictionary) -> bool:
 	return (c["queue"] as Array).size() < 3
 
 
-static func _build(cid: int, bid: String, spot: Vector2i, log: Array, why: String) -> bool:
+static func _build(cid: int, bid: String, spot: Vector2i, log: Array, why: String, essential: bool = false) -> bool:
 	if spot.x < 0 or EconomyManager.can_build(cid, bid) != "":
 		return false
 	var f: int = int(EconomyManager.cities[cid]["owner"])
@@ -114,7 +137,7 @@ static func _build(cid: int, bid: String, spot: Vector2i, log: Array, why: Strin
 	var cost: Dictionary = GameManager.buildings[bid]["cost"]
 	var tot: Dictionary = EconomyManager.faction_totals(f)
 	for r: String in cost:
-		if float(tot.get(r, 0.0)) < float(cost[r]) * 2.0 + 40.0:
+		if float(tot.get(r, 0.0)) < (float(cost[r]) + 5.0 if essential else float(cost[r]) * 2.0 + 40.0):
 			return false
 	if EconomyManager.start_build(cid, bid, spot) != "":
 		return false

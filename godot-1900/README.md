@@ -164,6 +164,14 @@ Kendi şehirlerinin her biri 48×48 karelik bir plan ızgarasıdır. Şehir pane
 - **Endüstriyel kaza:** sanayi bölgesinde yangın ve kimyasal sızıntı (aylarca kirlilik). Yeşil sanayi riski azaltır.
 - Yıkılan binaların yerinde birkaç ay **enkaz** kalır (buldozerle hemen temizlenir). **Afet Koordinasyon Merkezi** (Radyo) kapsama alanında yangın yayılmasını, deprem ve sel hasarını yarıya indirir, salgınları kısaltır. Son afetler Semtler panelinde listelenir.
 
+## Windows sürümü (.exe)
+- `export_presets.cfg` içinde "Windows Desktop" ön ayarı var (tek dosya, PCK gömülü, x86_64, OpenGL uyumluluk modu).
+- Godot 4.7 dışa aktarma şablonu kuruluyken: `godot --headless --path . --export-release "Windows Desktop" ../build/YuzyilinDevletleri.exe`
+- Kayıtlar ve ayarlar Windows'ta `%APPDATA%\Godot\app_userdata\Yüzyılın Devletleri\` altına yazılır.
+
+## Uzun oynanış testi (1900–2026, başsız simülasyon)
+- Bütün devletler 126 yıl boyunca otomatik oynatıldı. Bulunan ve düzeltilen sorunlar: depolama alanları birkaç yılda dolup şehirleri çöpe boğuyordu (kapasite artırıldı, belediye binasına küçük çöp/cenaze ekibi eklendi, yapay zekâ dolan tesisi kapatıp yenisini kuruyor), yoksul yapay zekâ temel hizmetleri hiç kuramıyordu (zorunlu altyapı için yedek şartı gevşetildi), salgınlar çok sıktı, mutluluk eksiye düşebiliyordu, komutanlar hiç terfi etmiyordu (savaşta aylık tecrübe), komutansız kalan devlet yeni komutan alamıyordu, yok olan devletin ordusu haritada kalıyordu.
+
 ## Ses ve içerik
 - `autoloads/AudioManager.gd`: ses dosyası kullanmadan kodla üretilen efektler ve çağa göre değişen döngüsel müzik. **M** tuşu sesi kapatır/açar.
 - Yeni birimler: Topçu, Mekanize Piyade, Füze Bataryası. Yeni binalar: Liman, Banka, Hastane, Silah Fabrikası. Yeni teknoloji: Topçu Birlikleri.

@@ -1164,7 +1164,7 @@ func _show_selected() -> void:
 				UIKit.bar_row(_info_box, "Doluluk", fl, UIKit.GOOD if fl < 0.7 else (UIKit.WARN if fl < 1.0 else UIKit.BAD),
 					"DOLU" if fl >= 1.0 else "%d%%" % roundi(fl * 100.0))
 		else:
-			UIKit.hint(_info_box, "Şehrin merkezi. Küçük bir jeneratör ve su deposu var (+4 MW, +4 su).")
+			UIKit.hint(_info_box, "Şehrin merkezi. Küçük bir jeneratör ve su deposu (+4 MW, +4 su); belediye ekipleri çevresinden ayda 35 çöp ve 12 cenaze toplar.")
 	var sk: String = CityPlanner.stop_kind(p, _selected_oid)
 	if sk != "":
 		var any: bool = false

@@ -621,10 +621,10 @@
       "jobs": 200,
       "service": "garbage",
       "radius": 18,
-      "upkeep": 0.5,
+      "upkeep": 0.3,
       "pollution": 0.35,
       "garbage_rate": 80,
-      "garbage_cap": 2400
+      "garbage_cap": 8000
     },
     "civic": true
   },
@@ -691,9 +691,9 @@
       "jobs": 60,
       "service": "death",
       "radius": 18,
-      "upkeep": 0.3,
+      "upkeep": 0.15,
       "death_rate": 40,
-      "death_cap": 1500
+      "death_cap": 5000
     },
     "civic": true
   },

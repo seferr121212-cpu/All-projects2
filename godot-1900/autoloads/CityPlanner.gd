@@ -44,9 +44,12 @@ const SERVICES: Array[String] = ["police", "fire", "health", "education"]
 const SERVICE_NAMES: Dictionary = { "police": "Güvenlik", "fire": "İtfaiye", "health": "Sağlık", "education": "Eğitim", "park": "Park", "parking": "Otopark",
 	"garbage": "Çöp toplama", "death": "Cenaze hizmeti", "disaster": "Afet koordinasyonu" }
 ## Ayda bina başına çöp (seviyeye göre) ve konut başına cenaze.
-const GARBAGE: Dictionary = { "r": [0.0, 1.0, 2.5, 5.0], "c": [0.0, 1.2, 3.0, 6.0], "i": [0.0, 2.0, 4.0, 7.0] }
-const DEATHS: Array[float] = [0.0, 0.35, 0.9, 2.0]
+const GARBAGE: Dictionary = { "r": [0.0, 0.5, 1.2, 2.5], "c": [0.0, 0.6, 1.5, 3.0], "i": [0.0, 1.0, 2.0, 3.5] }
+const DEATHS: Array[float] = [0.0, 0.25, 0.6, 1.3]
 const TRASH_BAD: float = 6.0
+const TOWNHALL_RADIUS: float = 11.0
+const TOWNHALL_GARBAGE: float = 35.0
+const TOWNHALL_DEATH: float = 12.0
 const DEAD_BAD: float = 1.5
 ## Semt politikaları: bölge binası başına aylık altın maliyeti ve etkileri (recompute/_grow/afetler).
 const POLICIES: Dictionary = {
@@ -634,6 +637,13 @@ func recompute(city_id: int) -> void:
 	s["upkeep"] += float(s.get("policy_cost", 0.0))
 	s["industry"] += float(p.get("recycled", 0.0)) * 0.012
 	if p["objs"].has(1) and p["objs"][1]["id"] == "townhall":
+		# Belediyenin kendi çöp ve cenaze ekipleri: küçük, dolmayan kapasite.
+		var th: Dictionary = p["objs"][1]
+		var thc: Vector2 = Vector2(th["pos"]) + Vector2(th["size"], th["size"]) * 0.5
+		providers.append([thc, TOWNHALL_RADIUS, "garbage"])
+		providers.append([thc, TOWNHALL_RADIUS, "death"])
+		s["garbage_cap"] = float(s.get("garbage_cap", 0.0)) + TOWNHALL_GARBAGE
+		s["death_cap"] = float(s.get("death_cap", 0.0)) + TOWNHALL_DEATH
 		s["power_sup"] += 4.0   # belediyenin küçük jeneratörü
 		s["water_sup"] += 4.0
 	var n_hw: int = 0
@@ -771,7 +781,7 @@ func recompute(city_id: int) -> void:
 		s["coverage"][sv] = float(cov_count[sv]) / maxf(1.0, s["n_r"])
 	s["pollution"] = pol_sum / maxf(1.0, s["n_r"])
 	s["parking"] = float(n_c_park) / maxf(1.0, s["n_c"])
-	s["happiness"] = happy_sum / maxf(1.0, res_pop_w)
+	s["happiness"] = clampf(happy_sum / maxf(1.0, res_pop_w), 0.0, 1.0)
 	s["garbage_prod"] = g_prod
 	s["death_prod"] = d_prod
 	s["garbage_cov"] = float(g_cov) / maxf(1.0, n_z)
@@ -1513,6 +1523,9 @@ func _services_month(city_id: int, p: Dictionary, s: Dictionary) -> bool:
 			if dc <= 0.0 or float(o.get("fill", 0.0)) < dc:
 				sites_d.append([o, float(d["death_rate"]), dc, false])
 				cap_d += float(d["death_rate"])
+	if p["objs"].has(1) and p["objs"][1]["id"] == "townhall":
+		cap_g += TOWNHALL_GARBAGE
+		cap_d += TOWNHALL_DEATH
 	var req_g: float = 0.0
 	var req_d: float = 0.0
 	var covered: Array = []
@@ -1709,7 +1722,7 @@ func _disasters(city_id: int, p: Dictionary, s: Dictionary) -> bool:
 	# Salgın: sağlık kapsaması düşük, kaldırılmayan cenaze ve çöp riski artırır.
 	if int(p.get("epidemic", 0)) == 0:
 		var ep: float = 0.002 + 0.008 * (1.0 - float(cov.get("health", 0.0))) \
-			+ 0.04 * float(int(s.get("dead_bad", 0)) + int(s.get("trash_bad", 0)) * 0.5) / maxf(1.0, zs.size())
+			+ clampf(0.04 * float(int(s.get("dead_bad", 0)) + int(s.get("trash_bad", 0)) * 0.5) / maxf(1.0, zs.size()), 0.0, 0.015)
 		if _rng.randf() < ep:
 			p["epidemic"] = 2 if float(cov.get("disaster", 0.0)) >= 0.5 or float(cov.get("health", 0.0)) >= 0.7 else 4
 			_report(city_id, p, "epidemic", Vector2i(N / 2, N / 2), "%d ay sürecek; nüfus ve mutluluk düşüyor" % int(p["epidemic"]))

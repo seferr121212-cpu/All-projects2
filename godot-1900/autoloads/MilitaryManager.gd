@@ -361,6 +361,10 @@ func queue_train(city_id: int, uid: String) -> String:
 
 
 func _on_month(_y: int, _m: int) -> void:
+	# Ortadan kalkan devletin yoldaki orduları dağılır.
+	for id: int in armies.keys():
+		if not DiplomacyManager.is_alive(int(armies[id]["owner"])):
+			_remove_army(id)
 	for f: int in DiplomacyManager.alive_factions():
 		var e: float = get_exhaustion(f)
 		var wars: int = DiplomacyManager.enemies_of(f).size()
