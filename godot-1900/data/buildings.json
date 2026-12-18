@@ -1,607 +1,744 @@
 {
- "farm": {
-  "name": "Tarla",
-  "description": "+2 Gıda, nüfus kapasitesini artırır",
-  "cost": {
-   "industry": 30,
-   "gold": 20
+  "farm": {
+    "name": "Tarla",
+    "description": "+2 Gıda, nüfus kapasitesini artırır",
+    "cost": {
+      "industry": 30,
+      "gold": 20
+    },
+    "months": 3,
+    "effects": {
+      "food": 2.0
+    },
+    "requires_tech": "",
+    "plan": {
+      "size": 2,
+      "power": 0,
+      "water": -1,
+      "jobs": 2500,
+      "pollution": 0
+    }
   },
-  "months": 3,
-  "effects": {
-   "food": 2.0
+  "factory": {
+    "name": "Fabrika",
+    "description": "+3 Sanayi",
+    "cost": {
+      "industry": 60,
+      "gold": 40
+    },
+    "months": 4,
+    "effects": {
+      "industry": 3.0
+    },
+    "requires_tech": "",
+    "plan": {
+      "size": 2,
+      "power": -4,
+      "water": -1,
+      "jobs": 4000,
+      "pollution": 0.35,
+      "radius": 5
+    }
   },
-  "requires_tech": "",
-  "plan": {
-   "size": 2,
-   "power": 0,
-   "water": -1,
-   "jobs": 2500,
-   "pollution": 0
+  "university": {
+    "name": "Üniversite",
+    "description": "+2 Bilim",
+    "cost": {
+      "industry": 60,
+      "gold": 80
+    },
+    "months": 5,
+    "effects": {
+      "science": 2.0
+    },
+    "requires_tech": "",
+    "plan": {
+      "size": 2,
+      "power": -3,
+      "water": -1,
+      "jobs": 1500,
+      "service": "education",
+      "radius": 14
+    }
+  },
+  "barracks": {
+    "name": "Kışla",
+    "description": "Asker eğitimi, +1 işgücü yenilenmesi, savunma",
+    "cost": {
+      "industry": 50,
+      "gold": 30
+    },
+    "months": 3,
+    "effects": {
+      "manpower": 1.0
+    },
+    "requires_tech": "",
+    "plan": {
+      "size": 2,
+      "power": -2,
+      "water": -1,
+      "jobs": 800,
+      "service": "police",
+      "radius": 6
+    }
+  },
+  "market": {
+    "name": "Pazar",
+    "description": "+3 Altın",
+    "cost": {
+      "industry": 40,
+      "gold": 60
+    },
+    "months": 3,
+    "effects": {
+      "gold": 3.0
+    },
+    "requires_tech": "",
+    "plan": {
+      "size": 2,
+      "power": -2,
+      "water": -1,
+      "jobs": 2500
+    }
+  },
+  "mega_factory": {
+    "name": "Büyük Fabrika",
+    "description": "+8 Sanayi",
+    "cost": {
+      "industry": 200,
+      "gold": 200
+    },
+    "months": 8,
+    "effects": {
+      "industry": 8.0
+    },
+    "requires_tech": "mass_production",
+    "plan": {
+      "size": 3,
+      "power": -12,
+      "water": -3,
+      "jobs": 9000,
+      "pollution": 0.6,
+      "radius": 7
+    }
+  },
+  "power_plant": {
+    "name": "Nükleer Santral",
+    "description": "+10 Sanayi",
+    "cost": {
+      "industry": 300,
+      "gold": 300
+    },
+    "months": 10,
+    "effects": {
+      "industry": 10.0
+    },
+    "requires_tech": "nuclear_physics",
+    "plan": {
+      "size": 3,
+      "power": 400,
+      "water": -4,
+      "jobs": 2000
+    }
+  },
+  "research_lab": {
+    "name": "Araştırma Lab.",
+    "description": "+6 Bilim",
+    "cost": {
+      "industry": 250,
+      "gold": 300
+    },
+    "months": 8,
+    "effects": {
+      "science": 6.0
+    },
+    "requires_tech": "electronics",
+    "plan": {
+      "size": 2,
+      "power": -8,
+      "water": -1,
+      "jobs": 2000
+    }
+  },
+  "data_center": {
+    "name": "Veri Merkezi",
+    "description": "+8 Bilim",
+    "cost": {
+      "industry": 350,
+      "gold": 400
+    },
+    "months": 8,
+    "effects": {
+      "science": 8.0
+    },
+    "requires_tech": "internet",
+    "plan": {
+      "size": 2,
+      "power": -20,
+      "water": -2,
+      "jobs": 1500
+    }
+  },
+  "solar_farm": {
+    "name": "Güneş Çiftliği",
+    "description": "+5 Sanayi, +2 Altın",
+    "cost": {
+      "industry": 300,
+      "gold": 300
+    },
+    "months": 8,
+    "effects": {
+      "industry": 5.0,
+      "gold": 2.0
+    },
+    "requires_tech": "renewable_energy",
+    "plan": {
+      "size": 3,
+      "power": 120,
+      "water": 0,
+      "jobs": 300
+    }
+  },
+  "finance_center": {
+    "name": "Finans Merkezi",
+    "description": "+10 Altın",
+    "cost": {
+      "industry": 400,
+      "gold": 500
+    },
+    "months": 9,
+    "effects": {
+      "gold": 10.0
+    },
+    "requires_tech": "ai_economy",
+    "plan": {
+      "size": 2,
+      "power": -10,
+      "water": -2,
+      "jobs": 6000
+    }
+  },
+  "harbor": {
+    "name": "Liman",
+    "description": "+1 Gıda, +2 Altın; gemi inşası ve deniz ticareti (yalnız kıyı şehri)",
+    "cost": {
+      "industry": 35,
+      "gold": 40
+    },
+    "months": 3,
+    "effects": {
+      "food": 1.0,
+      "gold": 2.0
+    },
+    "requires_tech": "",
+    "requires_coast": true,
+    "plan": {
+      "size": 2,
+      "power": -2,
+      "water": 0,
+      "jobs": 2500,
+      "coast": true
+    }
+  },
+  "bank": {
+    "name": "Banka",
+    "description": "+5 Altın",
+    "cost": {
+      "industry": 90,
+      "gold": 150
+    },
+    "months": 5,
+    "effects": {
+      "gold": 5.0
+    },
+    "requires_tech": "railways",
+    "plan": {
+      "size": 2,
+      "power": -2,
+      "water": -1,
+      "jobs": 1500
+    }
+  },
+  "hospital": {
+    "name": "Hastane",
+    "description": "+1.5 İşgücü, +1 Gıda",
+    "cost": {
+      "industry": 120,
+      "gold": 140
+    },
+    "months": 6,
+    "effects": {
+      "manpower": 1.5,
+      "food": 1.0
+    },
+    "requires_tech": "radio",
+    "plan": {
+      "size": 2,
+      "power": -6,
+      "water": -3,
+      "jobs": 2000,
+      "service": "health",
+      "radius": 12
+    }
+  },
+  "arms_factory": {
+    "name": "Silah Fabrikası",
+    "description": "+5 Sanayi, +1 İşgücü",
+    "cost": {
+      "industry": 160,
+      "gold": 140
+    },
+    "months": 6,
+    "effects": {
+      "industry": 5.0,
+      "manpower": 1.0
+    },
+    "requires_tech": "internal_combustion",
+    "plan": {
+      "size": 2,
+      "power": -6,
+      "water": -1,
+      "jobs": 5000,
+      "pollution": 0.4,
+      "radius": 5
+    }
+  },
+  "coal_plant": {
+    "name": "Kömür Santrali",
+    "cost": {
+      "industry": 60,
+      "gold": 50
+    },
+    "months": 3,
+    "effects": {},
+    "requires_tech": "",
+    "description": "60 MW elektrik üretir; çevresini kirletir.",
+    "plan": {
+      "size": 2,
+      "power": 60,
+      "water": -1,
+      "jobs": 800,
+      "pollution": 0.8,
+      "radius": 7,
+      "upkeep": 1.0
+    },
+    "civic": true
+  },
+  "water_tower": {
+    "name": "Su Kulesi",
+    "cost": {
+      "industry": 20,
+      "gold": 20
+    },
+    "months": 1,
+    "effects": {},
+    "requires_tech": "",
+    "description": "40 birim su sağlar.",
+    "plan": {
+      "size": 1,
+      "power": -1,
+      "water": 40,
+      "jobs": 100,
+      "upkeep": 0.3
+    },
+    "civic": true
+  },
+  "police": {
+    "name": "Karakol (Polis)",
+    "cost": {
+      "industry": 25,
+      "gold": 35
+    },
+    "months": 2,
+    "effects": {},
+    "requires_tech": "",
+    "description": "Çevresindeki suçu azaltır; arazi değeri ve mutluluk artar.",
+    "plan": {
+      "size": 1,
+      "power": -1,
+      "water": -1,
+      "jobs": 300,
+      "service": "police",
+      "radius": 8,
+      "upkeep": 0.5
+    },
+    "civic": true
+  },
+  "fire_station": {
+    "name": "İtfaiye",
+    "cost": {
+      "industry": 25,
+      "gold": 35
+    },
+    "months": 2,
+    "effects": {},
+    "requires_tech": "",
+    "description": "Yangın güvenliği; arazi değeri ve mutluluk artar.",
+    "plan": {
+      "size": 1,
+      "power": -1,
+      "water": -2,
+      "jobs": 300,
+      "service": "fire",
+      "radius": 8,
+      "upkeep": 0.5
+    },
+    "civic": true
+  },
+  "school": {
+    "name": "Okul",
+    "cost": {
+      "industry": 30,
+      "gold": 45
+    },
+    "months": 3,
+    "effects": {
+      "science": 0.4
+    },
+    "requires_tech": "",
+    "description": "Eğitim kapsaması ve +0.4 bilim; konutların gelişmesini sağlar.",
+    "plan": {
+      "size": 2,
+      "power": -2,
+      "water": -1,
+      "jobs": 500,
+      "service": "education",
+      "radius": 9,
+      "upkeep": 0.7
+    },
+    "civic": true
+  },
+  "park": {
+    "name": "Park",
+    "cost": {
+      "industry": 5,
+      "gold": 15
+    },
+    "months": 1,
+    "effects": {},
+    "requires_tech": "",
+    "description": "Yakındaki konutların değerini ve mutluluğu artırır.",
+    "plan": {
+      "size": 1,
+      "power": 0,
+      "water": -1,
+      "jobs": 20,
+      "service": "park",
+      "radius": 4,
+      "upkeep": 0.15
+    },
+    "civic": true
+  },
+  "tram_stop": {
+    "name": "Tramvay / Otobüs Durağı",
+    "cost": {
+      "industry": 5,
+      "gold": 10
+    },
+    "months": 1,
+    "effects": {},
+    "requires_tech": "",
+    "description": "Tramvay (motorlu çağda otobüs) hattı durağı. Çevresindeki binaların yolculuklarının bir kısmını toplu taşımaya aktarır. Hattın çalışması için depo gerekir.",
+    "plan": {
+      "size": 1,
+      "power": 0,
+      "water": 0,
+      "jobs": 20,
+      "transit": "tram",
+      "radius": 5,
+      "upkeep": 0.1
+    },
+    "civic": true
+  },
+  "transit_depot": {
+    "name": "Toplu Taşıma Deposu",
+    "cost": {
+      "industry": 30,
+      "gold": 40
+    },
+    "months": 2,
+    "effects": {},
+    "requires_tech": "",
+    "description": "Tramvay ve otobüs hatlarının araç deposu. Şehirde en az bir depo yoksa yüzey hatları çalışmaz.",
+    "plan": {
+      "size": 2,
+      "power": -2,
+      "water": -1,
+      "jobs": 400,
+      "upkeep": 0.6
+    },
+    "civic": true
+  },
+  "metro_station": {
+    "name": "Metro İstasyonu",
+    "cost": {
+      "industry": 60,
+      "gold": 80
+    },
+    "months": 4,
+    "effects": {},
+    "requires_tech": "mass_production",
+    "description": "Yer altı hattı istasyonu: yollara yük bindirmez, geniş alanda yolcuların yarısından fazlasını taşır.",
+    "plan": {
+      "size": 1,
+      "power": -3,
+      "water": 0,
+      "jobs": 150,
+      "transit": "metro",
+      "radius": 7,
+      "upkeep": 0.3
+    },
+    "civic": true
+  },
+  "train_station": {
+    "name": "Banliyö Garı",
+    "cost": {
+      "industry": 50,
+      "gold": 60
+    },
+    "months": 3,
+    "effects": {
+      "gold": 0.3
+    },
+    "requires_tech": "railways",
+    "description": "Banliyö treni garı: geniş kapsama, sanayiye yük taşımacılığı da yapar (sanayi trafiğini azaltır).",
+    "plan": {
+      "size": 2,
+      "power": -2,
+      "water": -1,
+      "jobs": 300,
+      "transit": "rail",
+      "radius": 9,
+      "upkeep": 0.6
+    },
+    "civic": true
+  },
+  "ferry_pier": {
+    "name": "Vapur İskelesi",
+    "cost": {
+      "industry": 15,
+      "gold": 25
+    },
+    "months": 2,
+    "effects": {},
+    "requires_tech": "",
+    "requires_coast": true,
+    "description": "Vapur hattı iskelesi (kıyıda). İskeleler arasında deniz üzerinden yolcu taşır; yollara yük bindirmez.",
+    "plan": {
+      "size": 1,
+      "power": 0,
+      "water": 0,
+      "jobs": 60,
+      "coast": true,
+      "transit": "ferry",
+      "radius": 7,
+      "upkeep": 0.2
+    },
+    "civic": true
+  },
+  "airport": {
+    "name": "Havalimanı",
+    "cost": {
+      "industry": 250,
+      "gold": 300
+    },
+    "months": 8,
+    "effects": {
+      "gold": 1.5
+    },
+    "requires_tech": "aviation",
+    "description": "Turizm ve iş seyahati: mutluluğa bağlı turizm geliri, ticaret talebi artar. Uçak gürültüsü çevresini rahatsız eder. Şehir başına bir tane.",
+    "plan": {
+      "size": 5,
+      "power": -8,
+      "water": -3,
+      "jobs": 4000,
+      "pollution": 0.45,
+      "radius": 6,
+      "upkeep": 2.0,
+      "unique": true
+    },
+    "civic": true
+  },
+  "parking_lot": {
+    "name": "Otopark",
+    "cost": {
+      "industry": 5,
+      "gold": 15
+    },
+    "months": 1,
+    "effects": {},
+    "requires_tech": "internal_combustion",
+    "description": "Açık otopark. Motorlu çağda çevresindeki ticaret binalarının park sorununu çözer: arazi değeri artar, park yeri arayan araç trafiği kalkar.",
+    "plan": {
+      "size": 1,
+      "power": 0,
+      "water": 0,
+      "jobs": 5,
+      "service": "parking",
+      "radius": 4,
+      "upkeep": 0.05
+    },
+    "civic": true
+  },
+  "parking_garage": {
+    "name": "Katlı Otopark",
+    "cost": {
+      "industry": 40,
+      "gold": 50
+    },
+    "months": 3,
+    "effects": {
+      "gold": 0.2
+    },
+    "requires_tech": "mass_production",
+    "description": "Çok katlı otopark: geniş bir ticaret alanının park ihtiyacını karşılar, otopark ücretinden küçük gelir getirir.",
+    "plan": {
+      "size": 2,
+      "power": -1,
+      "water": 0,
+      "jobs": 40,
+      "service": "parking",
+      "radius": 8,
+      "upkeep": 0.3
+    },
+    "civic": true
+  },
+  "landfill": {
+    "name": "Çöp Depolama Alanı",
+    "cost": {
+      "industry": 20,
+      "gold": 25
+    },
+    "months": 2,
+    "effects": {},
+    "requires_tech": "",
+    "description": "Çöp kamyonları çevresindeki binaların çöpünü toplar ve burada depolar (ayda 80 birim). Dolunca toplama durur; yenisini kur veya yakma tesisine geç. Kokusu çevreyi kirletir.",
+    "plan": {
+      "size": 2,
+      "power": -1,
+      "water": 0,
+      "jobs": 200,
+      "service": "garbage",
+      "radius": 18,
+      "upkeep": 0.5,
+      "pollution": 0.35,
+      "garbage_rate": 80,
+      "garbage_cap": 2400
+    },
+    "civic": true
+  },
+  "incinerator": {
+    "name": "Çöp Yakma Tesisi",
+    "cost": {
+      "industry": 70,
+      "gold": 60
+    },
+    "months": 3,
+    "effects": {},
+    "requires_tech": "mass_production",
+    "description": "Ayda 160 birim çöpü yakar, dolmaz ve +12 MW elektrik üretir; ama kirletir.",
+    "plan": {
+      "size": 2,
+      "power": 12,
+      "water": -1,
+      "jobs": 300,
+      "service": "garbage",
+      "radius": 20,
+      "upkeep": 1.2,
+      "pollution": 0.5,
+      "garbage_rate": 160
+    },
+    "civic": true
+  },
+  "recycling": {
+    "name": "Geri Dönüşüm Merkezi",
+    "cost": {
+      "industry": 90,
+      "gold": 90
+    },
+    "months": 3,
+    "effects": {},
+    "requires_tech": "electronics",
+    "description": "Ayda 120 birim çöpü ayrıştırır, kirletmez ve geri kazanılan malzemeden sanayi üretir.",
+    "plan": {
+      "size": 2,
+      "power": -3,
+      "water": -1,
+      "jobs": 500,
+      "service": "garbage",
+      "radius": 18,
+      "upkeep": 1.0,
+      "garbage_rate": 120,
+      "recycle": true
+    },
+    "civic": true
+  },
+  "cemetery": {
+    "name": "Mezarlık",
+    "cost": {
+      "industry": 10,
+      "gold": 25
+    },
+    "months": 2,
+    "effects": {},
+    "requires_tech": "",
+    "description": "Cenaze araçları çevredeki konutlardan cenazeleri alır (ayda 40). Dolunca yenisi gerekir. Yeşil alanı huzur verir.",
+    "plan": {
+      "size": 2,
+      "power": 0,
+      "water": -1,
+      "jobs": 60,
+      "service": "death",
+      "radius": 18,
+      "upkeep": 0.3,
+      "death_rate": 40,
+      "death_cap": 1500
+    },
+    "civic": true
+  },
+  "crematorium": {
+    "name": "Krematoryum",
+    "cost": {
+      "industry": 45,
+      "gold": 50
+    },
+    "months": 2,
+    "effects": {},
+    "requires_tech": "steam_power",
+    "description": "Ayda 90 cenaze; dolmaz ama biraz kirletir.",
+    "plan": {
+      "size": 1,
+      "power": -2,
+      "water": -1,
+      "jobs": 120,
+      "service": "death",
+      "radius": 20,
+      "upkeep": 0.6,
+      "pollution": 0.1,
+      "death_rate": 90
+    },
+    "civic": true
+  },
+  "disaster_center": {
+    "name": "Afet Koordinasyon Merkezi",
+    "cost": {
+      "industry": 80,
+      "gold": 90
+    },
+    "months": 3,
+    "effects": {},
+    "requires_tech": "radio",
+    "description": "Erken uyarı ve kurtarma ekipleri: kapsama alanında yangın yayılmasını, deprem ve sel hasarını yarıya indirir, salgınları kısaltır.",
+    "plan": {
+      "size": 2,
+      "power": -2,
+      "water": -1,
+      "jobs": 400,
+      "service": "disaster",
+      "radius": 18,
+      "upkeep": 1.0
+    },
+    "civic": true
   }
- },
- "factory": {
-  "name": "Fabrika",
-  "description": "+3 Sanayi",
-  "cost": {
-   "industry": 60,
-   "gold": 40
-  },
-  "months": 4,
-  "effects": {
-   "industry": 3.0
-  },
-  "requires_tech": "",
-  "plan": {
-   "size": 2,
-   "power": -4,
-   "water": -1,
-   "jobs": 4000,
-   "pollution": 0.35,
-   "radius": 5
-  }
- },
- "university": {
-  "name": "Üniversite",
-  "description": "+2 Bilim",
-  "cost": {
-   "industry": 60,
-   "gold": 80
-  },
-  "months": 5,
-  "effects": {
-   "science": 2.0
-  },
-  "requires_tech": "",
-  "plan": {
-   "size": 2,
-   "power": -3,
-   "water": -1,
-   "jobs": 1500,
-   "service": "education",
-   "radius": 14
-  }
- },
- "barracks": {
-  "name": "Kışla",
-  "description": "Asker eğitimi, +1 işgücü yenilenmesi, savunma",
-  "cost": {
-   "industry": 50,
-   "gold": 30
-  },
-  "months": 3,
-  "effects": {
-   "manpower": 1.0
-  },
-  "requires_tech": "",
-  "plan": {
-   "size": 2,
-   "power": -2,
-   "water": -1,
-   "jobs": 800,
-   "service": "police",
-   "radius": 6
-  }
- },
- "market": {
-  "name": "Pazar",
-  "description": "+3 Altın",
-  "cost": {
-   "industry": 40,
-   "gold": 60
-  },
-  "months": 3,
-  "effects": {
-   "gold": 3.0
-  },
-  "requires_tech": "",
-  "plan": {
-   "size": 2,
-   "power": -2,
-   "water": -1,
-   "jobs": 2500
-  }
- },
- "mega_factory": {
-  "name": "Büyük Fabrika",
-  "description": "+8 Sanayi",
-  "cost": {
-   "industry": 200,
-   "gold": 200
-  },
-  "months": 8,
-  "effects": {
-   "industry": 8.0
-  },
-  "requires_tech": "mass_production",
-  "plan": {
-   "size": 3,
-   "power": -12,
-   "water": -3,
-   "jobs": 9000,
-   "pollution": 0.6,
-   "radius": 7
-  }
- },
- "power_plant": {
-  "name": "Nükleer Santral",
-  "description": "+10 Sanayi",
-  "cost": {
-   "industry": 300,
-   "gold": 300
-  },
-  "months": 10,
-  "effects": {
-   "industry": 10.0
-  },
-  "requires_tech": "nuclear_physics",
-  "plan": {
-   "size": 3,
-   "power": 400,
-   "water": -4,
-   "jobs": 2000
-  }
- },
- "research_lab": {
-  "name": "Araştırma Lab.",
-  "description": "+6 Bilim",
-  "cost": {
-   "industry": 250,
-   "gold": 300
-  },
-  "months": 8,
-  "effects": {
-   "science": 6.0
-  },
-  "requires_tech": "electronics",
-  "plan": {
-   "size": 2,
-   "power": -8,
-   "water": -1,
-   "jobs": 2000
-  }
- },
- "data_center": {
-  "name": "Veri Merkezi",
-  "description": "+8 Bilim",
-  "cost": {
-   "industry": 350,
-   "gold": 400
-  },
-  "months": 8,
-  "effects": {
-   "science": 8.0
-  },
-  "requires_tech": "internet",
-  "plan": {
-   "size": 2,
-   "power": -20,
-   "water": -2,
-   "jobs": 1500
-  }
- },
- "solar_farm": {
-  "name": "Güneş Çiftliği",
-  "description": "+5 Sanayi, +2 Altın",
-  "cost": {
-   "industry": 300,
-   "gold": 300
-  },
-  "months": 8,
-  "effects": {
-   "industry": 5.0,
-   "gold": 2.0
-  },
-  "requires_tech": "renewable_energy",
-  "plan": {
-   "size": 3,
-   "power": 120,
-   "water": 0,
-   "jobs": 300
-  }
- },
- "finance_center": {
-  "name": "Finans Merkezi",
-  "description": "+10 Altın",
-  "cost": {
-   "industry": 400,
-   "gold": 500
-  },
-  "months": 9,
-  "effects": {
-   "gold": 10.0
-  },
-  "requires_tech": "ai_economy",
-  "plan": {
-   "size": 2,
-   "power": -10,
-   "water": -2,
-   "jobs": 6000
-  }
- },
- "harbor": {
-  "name": "Liman",
-  "description": "+1 Gıda, +2 Altın; gemi inşası ve deniz ticareti (yalnız kıyı şehri)",
-  "cost": {
-   "industry": 35,
-   "gold": 40
-  },
-  "months": 3,
-  "effects": {
-   "food": 1.0,
-   "gold": 2.0
-  },
-  "requires_tech": "",
-  "requires_coast": true,
-  "plan": {
-   "size": 2,
-   "power": -2,
-   "water": 0,
-   "jobs": 2500,
-   "coast": true
-  }
- },
- "bank": {
-  "name": "Banka",
-  "description": "+5 Altın",
-  "cost": {
-   "industry": 90,
-   "gold": 150
-  },
-  "months": 5,
-  "effects": {
-   "gold": 5.0
-  },
-  "requires_tech": "railways",
-  "plan": {
-   "size": 2,
-   "power": -2,
-   "water": -1,
-   "jobs": 1500
-  }
- },
- "hospital": {
-  "name": "Hastane",
-  "description": "+1.5 İşgücü, +1 Gıda",
-  "cost": {
-   "industry": 120,
-   "gold": 140
-  },
-  "months": 6,
-  "effects": {
-   "manpower": 1.5,
-   "food": 1.0
-  },
-  "requires_tech": "radio",
-  "plan": {
-   "size": 2,
-   "power": -6,
-   "water": -3,
-   "jobs": 2000,
-   "service": "health",
-   "radius": 12
-  }
- },
- "arms_factory": {
-  "name": "Silah Fabrikası",
-  "description": "+5 Sanayi, +1 İşgücü",
-  "cost": {
-   "industry": 160,
-   "gold": 140
-  },
-  "months": 6,
-  "effects": {
-   "industry": 5.0,
-   "manpower": 1.0
-  },
-  "requires_tech": "internal_combustion",
-  "plan": {
-   "size": 2,
-   "power": -6,
-   "water": -1,
-   "jobs": 5000,
-   "pollution": 0.4,
-   "radius": 5
-  }
- },
- "coal_plant": {
-  "name": "Kömür Santrali",
-  "cost": {
-   "industry": 60,
-   "gold": 50
-  },
-  "months": 3,
-  "effects": {},
-  "requires_tech": "",
-  "description": "60 MW elektrik üretir; çevresini kirletir.",
-  "plan": {
-   "size": 2,
-   "power": 60,
-   "water": -1,
-   "jobs": 800,
-   "pollution": 0.8,
-   "radius": 7,
-   "upkeep": 1.0
-  },
-  "civic": true
- },
- "water_tower": {
-  "name": "Su Kulesi",
-  "cost": {
-   "industry": 20,
-   "gold": 20
-  },
-  "months": 1,
-  "effects": {},
-  "requires_tech": "",
-  "description": "40 birim su sağlar.",
-  "plan": {
-   "size": 1,
-   "power": -1,
-   "water": 40,
-   "jobs": 100,
-   "upkeep": 0.3
-  },
-  "civic": true
- },
- "police": {
-  "name": "Karakol (Polis)",
-  "cost": {
-   "industry": 25,
-   "gold": 35
-  },
-  "months": 2,
-  "effects": {},
-  "requires_tech": "",
-  "description": "Çevresindeki suçu azaltır; arazi değeri ve mutluluk artar.",
-  "plan": {
-   "size": 1,
-   "power": -1,
-   "water": -1,
-   "jobs": 300,
-   "service": "police",
-   "radius": 8,
-   "upkeep": 0.5
-  },
-  "civic": true
- },
- "fire_station": {
-  "name": "İtfaiye",
-  "cost": {
-   "industry": 25,
-   "gold": 35
-  },
-  "months": 2,
-  "effects": {},
-  "requires_tech": "",
-  "description": "Yangın güvenliği; arazi değeri ve mutluluk artar.",
-  "plan": {
-   "size": 1,
-   "power": -1,
-   "water": -2,
-   "jobs": 300,
-   "service": "fire",
-   "radius": 8,
-   "upkeep": 0.5
-  },
-  "civic": true
- },
- "school": {
-  "name": "Okul",
-  "cost": {
-   "industry": 30,
-   "gold": 45
-  },
-  "months": 3,
-  "effects": {
-   "science": 0.4
-  },
-  "requires_tech": "",
-  "description": "Eğitim kapsaması ve +0.4 bilim; konutların gelişmesini sağlar.",
-  "plan": {
-   "size": 2,
-   "power": -2,
-   "water": -1,
-   "jobs": 500,
-   "service": "education",
-   "radius": 9,
-   "upkeep": 0.7
-  },
-  "civic": true
- },
- "park": {
-  "name": "Park",
-  "cost": {
-   "industry": 5,
-   "gold": 15
-  },
-  "months": 1,
-  "effects": {},
-  "requires_tech": "",
-  "description": "Yakındaki konutların değerini ve mutluluğu artırır.",
-  "plan": {
-   "size": 1,
-   "power": 0,
-   "water": -1,
-   "jobs": 20,
-   "service": "park",
-   "radius": 4,
-   "upkeep": 0.15
-  },
-  "civic": true
- },
- "tram_stop": {
-  "name": "Tramvay / Otobüs Durağı",
-  "cost": {
-   "industry": 5,
-   "gold": 10
-  },
-  "months": 1,
-  "effects": {},
-  "requires_tech": "",
-  "description": "Tramvay (motorlu çağda otobüs) hattı durağı. Çevresindeki binaların yolculuklarının bir kısmını toplu taşımaya aktarır. Hattın çalışması için depo gerekir.",
-  "plan": {
-   "size": 1,
-   "power": 0,
-   "water": 0,
-   "jobs": 20,
-   "transit": "tram",
-   "radius": 5,
-   "upkeep": 0.1
-  },
-  "civic": true
- },
- "transit_depot": {
-  "name": "Toplu Taşıma Deposu",
-  "cost": {
-   "industry": 30,
-   "gold": 40
-  },
-  "months": 2,
-  "effects": {},
-  "requires_tech": "",
-  "description": "Tramvay ve otobüs hatlarının araç deposu. Şehirde en az bir depo yoksa yüzey hatları çalışmaz.",
-  "plan": {
-   "size": 2,
-   "power": -2,
-   "water": -1,
-   "jobs": 400,
-   "upkeep": 0.6
-  },
-  "civic": true
- },
- "metro_station": {
-  "name": "Metro İstasyonu",
-  "cost": {
-   "industry": 60,
-   "gold": 80
-  },
-  "months": 4,
-  "effects": {},
-  "requires_tech": "mass_production",
-  "description": "Yer altı hattı istasyonu: yollara yük bindirmez, geniş alanda yolcuların yarısından fazlasını taşır.",
-  "plan": {
-   "size": 1,
-   "power": -3,
-   "water": 0,
-   "jobs": 150,
-   "transit": "metro",
-   "radius": 7,
-   "upkeep": 0.3
-  },
-  "civic": true
- },
- "train_station": {
-  "name": "Banliyö Garı",
-  "cost": {
-   "industry": 50,
-   "gold": 60
-  },
-  "months": 3,
-  "effects": {
-   "gold": 0.3
-  },
-  "requires_tech": "railways",
-  "description": "Banliyö treni garı: geniş kapsama, sanayiye yük taşımacılığı da yapar (sanayi trafiğini azaltır).",
-  "plan": {
-   "size": 2,
-   "power": -2,
-   "water": -1,
-   "jobs": 300,
-   "transit": "rail",
-   "radius": 9,
-   "upkeep": 0.6
-  },
-  "civic": true
- },
- "ferry_pier": {
-  "name": "Vapur İskelesi",
-  "cost": {
-   "industry": 15,
-   "gold": 25
-  },
-  "months": 2,
-  "effects": {},
-  "requires_tech": "",
-  "requires_coast": true,
-  "description": "Vapur hattı iskelesi (kıyıda). İskeleler arasında deniz üzerinden yolcu taşır; yollara yük bindirmez.",
-  "plan": {
-   "size": 1,
-   "power": 0,
-   "water": 0,
-   "jobs": 60,
-   "coast": true,
-   "transit": "ferry",
-   "radius": 7,
-   "upkeep": 0.2
-  },
-  "civic": true
- },
- "airport": {
-  "name": "Havalimanı",
-  "cost": {
-   "industry": 250,
-   "gold": 300
-  },
-  "months": 8,
-  "effects": {
-   "gold": 1.5
-  },
-  "requires_tech": "aviation",
-  "description": "Turizm ve iş seyahati: mutluluğa bağlı turizm geliri, ticaret talebi artar. Uçak gürültüsü çevresini rahatsız eder. Şehir başına bir tane.",
-  "plan": {
-   "size": 5,
-   "power": -8,
-   "water": -3,
-   "jobs": 4000,
-   "pollution": 0.45,
-   "radius": 6,
-   "upkeep": 2.0,
-   "unique": true
-  },
-  "civic": true
- },
- "parking_lot": {
-  "name": "Otopark",
-  "cost": {
-   "industry": 5,
-   "gold": 15
-  },
-  "months": 1,
-  "effects": {},
-  "requires_tech": "internal_combustion",
-  "description": "Açık otopark. Motorlu çağda çevresindeki ticaret binalarının park sorununu çözer: arazi değeri artar, park yeri arayan araç trafiği kalkar.",
-  "plan": {
-   "size": 1,
-   "power": 0,
-   "water": 0,
-   "jobs": 5,
-   "service": "parking",
-   "radius": 4,
-   "upkeep": 0.05
-  },
-  "civic": true
- },
- "parking_garage": {
-  "name": "Katlı Otopark",
-  "cost": {
-   "industry": 40,
-   "gold": 50
-  },
-  "months": 3,
-  "effects": {
-   "gold": 0.2
-  },
-  "requires_tech": "mass_production",
-  "description": "Çok katlı otopark: geniş bir ticaret alanının park ihtiyacını karşılar, otopark ücretinden küçük gelir getirir.",
-  "plan": {
-   "size": 2,
-   "power": -1,
-   "water": 0,
-   "jobs": 40,
-   "service": "parking",
-   "radius": 8,
-   "upkeep": 0.3
-  },
-  "civic": true
- }
 }

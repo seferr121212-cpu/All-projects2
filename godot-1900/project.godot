@@ -24,6 +24,8 @@ CityPlanner="*res://autoloads/CityPlanner.gd"
 AIController="*res://autoloads/AIController.gd"
 VictoryManager="*res://autoloads/VictoryManager.gd"
 AudioManager="*res://autoloads/AudioManager.gd"
+SupplyManager="*res://autoloads/SupplyManager.gd"
+GeneralManager="*res://autoloads/GeneralManager.gd"
 
 [gui]
 

@@ -209,6 +209,16 @@ func _train(f: int) -> void:
 		var c: Dictionary = EconomyManager.cities[id]
 		if not c["train_queue"].is_empty() or _rng.randf() > chance:
 			continue
+		# Savaşta, zengin şehir: bütün bir tümen (birleşik silah bonusu).
+		if war and _rng.randf() < 0.5:
+			var ts: Array = MilitaryManager.templates_of(f)
+			var done: bool = false
+			for ti: int in range(ts.size() - 1, -1, -1):
+				if MilitaryManager.train_template(id, ti) == "":
+					done = true
+					break
+			if done:
+				continue
 		# Tehdit altında savunma, değilse saldırı gücü en yüksek birlik.
 		var key: String = "defense" if threatened and not war else "attack"
 		var best: String = ""

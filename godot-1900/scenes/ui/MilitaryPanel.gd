@@ -4,16 +4,18 @@ extends BasePanel
 
 
 func _ready() -> void:
-	_setup("Ordu & Donanma", "unit_tank", 900, 600, ["Genel", "Donanma", "Harekât"])
-	NavalManager.changed.connect(func() -> void:
-		if visible:
-			_refresh())
+	_setup("Ordu & Donanma", "unit_tank", 940, 600, ["Genel", "Donanma", "Harekât", "İkmal", "Komutanlar", "Tümenler"])
+	for sig: Signal in [NavalManager.changed, GeneralManager.changed, SupplyManager.changed]:
+		sig.connect(func() -> void:
+			if visible:
+				_refresh())
 
 
 func _signature() -> String:
 	var p: int = GameManager.PLAYER_ID
 	return "%d|%d|%s|%d|%s|%d" % [GameManager.total_months(), MilitaryManager.mob_level(p),
-		str(MilitaryManager.total_units(p)), MilitaryManager.armies.size(), str(NavalManager.fleet(p)), roundi(EconomyManager.faction_totals(p)["gold"] / 50.0)]
+		str(MilitaryManager.total_units(p)), MilitaryManager.armies.size(), str(NavalManager.fleet(p)), roundi(EconomyManager.faction_totals(p)["gold"] / 50.0)] \
+		+ "|%s|%s|%d" % [str(GeneralManager.of(p)), str(MilitaryManager.templates_of(p)), int(SupplyManager.show_map)]
 
 
 func _build(b: VBoxContainer) -> void:
@@ -21,6 +23,9 @@ func _build(b: VBoxContainer) -> void:
 		0: _general(b)
 		1: _navy(b)
 		2: _ops(b)
+		3: _supply(b)
+		4: _generals(b)
+		5: _divisions(b)
 
 
 func _general(b: VBoxContainer) -> void:
@@ -261,3 +266,233 @@ func _army_row(parent: VBoxContainer, a: Dictionary, to: Dictionary) -> void:
 		UIKit.chip(h, "Çıkarma", Color("38bdf8"))
 	if a.get("retreat", false):
 		UIKit.chip(h, "Geri çekiliyor", UIKit.WARN)
+
+
+# --- İkmal ------------------------------------------------------------------------------------
+
+func _supply(b: VBoxContainer) -> void:
+	var p: int = GameManager.PLAYER_ID
+	var g: GridContainer = UIKit.grid(b, 4)
+	var depots: int = 0
+	for cid: int in EconomyManager.cities_of(p):
+		depots += SupplyManager.depot_level(cid)
+	UIKit.stat(g, "b_depot", "İKMAL MENZİLİ", "%d km" % roundi(SupplyManager.range_of(p) / 4.0), Color("a3e635"),
+		"Demiryolları, İçten Yanmalı Motor (kamyon) ve Lojistik teknolojileri menzili uzatır.")
+	UIKit.stat(g, "b_depot", "LOJİSTİK MERKEZİ", "%d seviye" % depots, Color.WHITE)
+	var avg: float = SupplyManager.avg_army_ratio(p)
+	UIKit.stat(g, "unit_infantry", "ORDU İKMALİ", "%d%%" % roundi(avg * 100.0), _rc(avg), "Hareketteki orduların ortalama ikmal oranı")
+	UIKit.stat(g, "", "MEVSİM", "Kış −%15" if SupplyManager.winter_mult() < 1.0 else "Normal", UIKit.WARN if SupplyManager.winter_mult() < 1.0 else UIKit.DIM)
+	var tb: Button = UIKit.button(b, ("🗺 İkmal haritasını gizle" if SupplyManager.show_map else "🗺 İkmal haritasını göster") + "  [Y]", func() -> String:
+		SupplyManager.show_map = not SupplyManager.show_map
+		SupplyManager.changed.emit()
+		return "", "İllerin ikmal değeri, lojistik merkezleri ve ordulara giden ikmal kolları")
+	tb.toggle_mode = true
+	tb.button_pressed = SupplyManager.show_map
+	UIKit.hint(b, "İkmal oranı %100'ün altına düşen ordunun saldırısı azalır (en fazla −%50); %50'nin altında her ay erir. Tank ve mekanize birlikler piyadeden 2 kat fazla ikmal ister. Düşman toprağında ikmal −%40, düşman hava üstünlüğünde ikmal yolları bombalanır.")
+	# Ordular
+	var ac: VBoxContainer = UIKit.card(b, "Ordularımızın ikmali", Color("3b82f6"), "unit_infantry")
+	var any: bool = false
+	for a: Dictionary in MilitaryManager.armies.values():
+		if int(a["owner"]) != p:
+			continue
+		any = true
+		var r: float = SupplyManager.army_ratio(a)
+		var h: HBoxContainer = HBoxContainer.new()
+		h.add_theme_constant_override("separation", 8)
+		ac.add_child(h)
+		var l: Label = UIKit.label(h, "→ %s" % EconomyManager.cities[a["to"]]["name"], 13)
+		l.custom_minimum_size.x = 150
+		var bar: ProgressBar = UIKit.bar(h, r, _rc(r), "İkmal %d%%  •  ihtiyaç %d  •  %s" % [roundi(r * 100.0), roundi(SupplyManager.need(a["units"])),
+			MilitaryManager.garrison_text(a["units"])])
+		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if not any:
+		UIKit.hint(ac, "Hareket hâlinde ordu yok.")
+	# Cepheler
+	var fc: VBoxContainer = UIKit.card(b, "Cephe ikmali", Color("f87171"), "f_trench")
+	var anyf: bool = false
+	for e: int in BorderManager.neighbors_of(p):
+		if not BorderManager.has_front(p, e) or BorderManager.front(p, e)["units"].is_empty():
+			continue
+		anyf = true
+		var r2: float = SupplyManager.front_ratio(p, e)
+		var h2: HBoxContainer = HBoxContainer.new()
+		h2.add_theme_constant_override("separation", 8)
+		fc.add_child(h2)
+		var l2: Label = UIKit.label(h2, "%s sınırı" % DiplomacyManager.get_faction_name(e), 13)
+		l2.custom_minimum_size.x = 150
+		var b2: ProgressBar = UIKit.bar(h2, r2, _rc(r2), "İkmal %d%%  •  %d birlik  •  savunma ×%.2f" % [roundi(r2 * 100.0),
+			MilitaryManager.units_count(BorderManager.front(p, e)["units"]), 0.7 + 0.3 * r2])
+		b2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if not anyf:
+		UIKit.hint(fc, "Sınırlarda konuşlu birlik yok (Sınırlar paneli, B).")
+	# Lojistik merkezleri
+	var dc: VBoxContainer = UIKit.card(b, "Lojistik merkezleri", Color("a3e635"), "b_depot")
+	for cid: int in EconomyManager.cities_of(p):
+		var c: Dictionary = EconomyManager.cities[cid]
+		var lv: int = SupplyManager.depot_level(cid)
+		var h3: HBoxContainer = HBoxContainer.new()
+		h3.add_theme_constant_override("separation", 8)
+		dc.add_child(h3)
+		var l3: Label = UIKit.label(h3, "%s  %s" % [c["name"], UIKit.pips(lv, SupplyManager.DEPOT_MAX)], 13)
+		l3.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		UIKit.label(h3, "ikmal gücü %.1f" % SupplyManager.hub_power(cid), 12, UIKit.DIM)
+		if int(c.get("depot_build", 0)) > 0:
+			UIKit.chip(h3, "🏗 %d ay" % int(c["depot_build"]), UIKit.WARN)
+		elif lv < SupplyManager.DEPOT_MAX:
+			var cost: Dictionary = SupplyManager.depot_cost(cid)
+			var bt: Button = UIKit.button(h3, "Seviye %d  (%d🏭 %d💰)" % [lv + 1, roundi(cost["industry"]), roundi(cost["gold"])], func() -> String:
+				var err: String = SupplyManager.build_depot(cid)
+				redraw()
+				return err, "2 ay sürer. 2. seviyeden sonrası Demiryolları ister.")
+			bt.disabled = SupplyManager.can_build_depot(cid) != ""
+
+
+func _rc(r: float) -> Color:
+	return UIKit.GOOD if r >= 0.8 else (UIKit.WARN if r >= 0.5 else UIKit.BAD)
+
+
+# --- Komutanlar --------------------------------------------------------------------------------
+
+func _generals(b: VBoxContainer) -> void:
+	var p: int = GameManager.PLAYER_ID
+	var top: HBoxContainer = HBoxContainer.new()
+	top.add_theme_constant_override("separation", 8)
+	b.add_child(top)
+	var info: Label = UIKit.label(top, "Komutanlar: %d / %d" % [GeneralManager.of(p).size(), GeneralManager.max_generals(p)], 14)
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var rb: Button = UIKit.button(top, "🎖 Komutan ata  (%d💰)" % roundi(GeneralManager.recruit_cost(p)), func() -> String:
+		var err: String = GeneralManager.recruit(p)
+		redraw()
+		return err, "Yeni bir tuğgeneral. Sınır şehir sayısıyla artar.")
+	rb.disabled = GeneralManager.can_recruit(p) != ""
+	UIKit.hint(b, "Taarruz ordusundaki komutan, gönderdiğin bir sonraki orduya komuta eder (saldırı, ikmal, arazi). Cephe komutanı o sınırdaki birliklerin savunmasını ve ikmalini artırır. Muharebeler deneyim kazandırır; terfide yetenek ve özellik gelir.")
+	var enemies: Array = BorderManager.neighbors_of(p)
+	for gen: Dictionary in GeneralManager.of(p):
+		var card: VBoxContainer = UIKit.card(b, "", UITheme.GOLD if int(gen["rank"]) >= 3 else Color("94a3b8"))
+		var row: HBoxContainer = HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		card.add_child(row)
+		var pic: PanelContainer = PanelContainer.new()
+		pic.add_theme_stylebox_override("panel", UITheme.box(Color("1a2230"), 10, DiplomacyManager.factions[p]["color"], 2, 2, 2))
+		row.add_child(pic)
+		UIKit.icon(pic, GeneralManager.portrait(gen), 84)
+		var col: VBoxContainer = VBoxContainer.new()
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		col.add_theme_constant_override("separation", 3)
+		row.add_child(col)
+		var hh: HBoxContainer = HBoxContainer.new()
+		col.add_child(hh)
+		var nl: Label = UIKit.label(hh, "%s  %s" % ["★".repeat(int(gen["rank"]) + 1), GeneralManager.title(gen)], 17, UITheme.GOLD)
+		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		UIKit.label(hh, "%d yaş • %d zafer / %d yenilgi" % [GeneralManager.age(gen), int(gen["wins"]), int(gen["losses"])], 12, UIKit.DIM)
+		var sk: GridContainer = UIKit.grid(col, 4, 4)
+		for k: Array in [["atk", "Saldırı", Color("f87171")], ["def", "Savunma", Color("60a5fa")], ["log", "Lojistik", Color("a3e635")], ["plan", "Planlama", Color("fbbf24")]]:
+			var v: VBoxContainer = VBoxContainer.new()
+			v.add_theme_constant_override("separation", 0)
+			v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			sk.add_child(v)
+			UIKit.label(v, "%s %d" % [k[1], int(gen[k[0]])], 11, UIKit.DIM)
+			UIKit.bar(v, float(gen[k[0]]) / GeneralManager.SKILL_MAX, k[2], "", 8)
+		var nx: int = int(gen["rank"]) + 1
+		if nx < GeneralManager.RANKS.size():
+			UIKit.bar(col, float(gen["xp"]) / GeneralManager.RANK_XP[nx], Color("a78bfa"), "Deneyim %d / %d → %s" % [int(gen["xp"]), GeneralManager.RANK_XP[nx], GeneralManager.RANKS[nx]], 12)
+		var tf: HFlowContainer = HFlowContainer.new()
+		tf.add_theme_constant_override("h_separation", 4)
+		col.add_child(tf)
+		for t: String in gen["traits"]:
+			UIKit.chip(tf, "%s %s" % [GeneralManager.TRAITS[t]["icon"], GeneralManager.TRAITS[t]["name"]], Color("c4b5fd"), GeneralManager.TRAITS[t]["desc"])
+		if (gen["traits"] as Array).is_empty():
+			UIKit.chip(tf, "Özellik yok", UIKit.DIM)
+		# Görev
+		var opts: Array = ["reserve", "army"]
+		var names: Array = ["Yedek", "Taarruz ordusu"]
+		for e: int in enemies:
+			opts.append("front:%d" % e)
+			names.append("Cephe: " + DiplomacyManager.get_faction_name(e) + (" ⚔" if DiplomacyManager.is_at_war(p, e) else ""))
+		var id: int = int(gen["id"])
+		var ah: HBoxContainer = HBoxContainer.new()
+		ah.add_theme_constant_override("separation", 6)
+		col.add_child(ah)
+		UIKit.label(ah, "GÖREV", 11, UIKit.DIM)
+		var ob: OptionButton = OptionButton.new()
+		ob.add_theme_font_size_override("font_size", 13)
+		ob.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ah.add_child(ob)
+		for i: int in names.size():
+			ob.add_item(names[i])
+			if opts[i] == gen["assign"]:
+				ob.select(i)
+		ob.item_selected.connect(func(i: int) -> void:
+			GeneralManager.set_assign(id, opts[i])
+			redraw())
+		UIKit.button(ah, "Görevden al", func() -> String:
+			GeneralManager.dismiss(id)
+			redraw()
+			return "", "Komutanı emekliye ayır")
+
+
+# --- Tümenler ----------------------------------------------------------------------------------
+
+func _divisions(b: VBoxContainer) -> void:
+	var p: int = GameManager.PLAYER_ID
+	UIKit.hint(b, "Tümen şablonu, bir şehirde tek seferde eğitilen birlik bileşimidir (şehir paneli → Ordu → Tümen eğit). Doğru bileşim birleşik silah bonusu verir: piyade + %15–50 topçu +%10, en az %25 tank + piyade/mekanize +%15, mekanize + topçu +%5, 4+ birlik türü +%5 (en fazla +%25).")
+	var ts: Array = MilitaryManager.templates_of(p)
+	for ti: int in ts.size():
+		var t: Dictionary = ts[ti]
+		var units: Dictionary = t["units"]
+		var bonus: String = MilitaryManager.combined_text(units)
+		var card: VBoxContainer = UIKit.card(b, String(t["name"]), Color("f87171") if bonus == "" else UIKit.GOOD, "u_division")
+		var nh: HBoxContainer = HBoxContainer.new()
+		nh.add_theme_constant_override("separation", 6)
+		card.add_child(nh)
+		var le: LineEdit = LineEdit.new()
+		le.text = String(t["name"])
+		le.custom_minimum_size.x = 260
+		le.text_submitted.connect(func(s: String) -> void:
+			t["name"] = s.strip_edges() if s.strip_edges() != "" else t["name"]
+			redraw())
+		le.focus_exited.connect(func() -> void:
+			if le.text.strip_edges() != "":
+				t["name"] = le.text.strip_edges())
+		nh.add_child(le)
+		var cost: Dictionary = MilitaryManager.template_cost(p, units)
+		var st: Label = UIKit.label(nh, "⚔ %d  🛡 %d  •  %d👤 %d🏭 %d💰  •  %d ay  •  ikmal ihtiyacı %d" % [roundi(MilitaryManager.power_attack(units, p)),
+			roundi(MilitaryManager.power_defense(units, p)), roundi(cost["manpower"]), roundi(cost["industry"]), roundi(cost["gold"]),
+			int(cost["months"]), roundi(SupplyManager.need(units))], 12, UIKit.DIM)
+		st.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		UIKit.button(nh, "Sil", func() -> String:
+			ts.remove_at(ti)
+			redraw()
+			return "", "Şablonu sil")
+		var ug: GridContainer = UIKit.grid(card, 4, 6)
+		for uid: String in GameManager.units:
+			if GameManager.units[uid].get("hidden", false):
+				continue
+			var locked: bool = not TechManager.is_unit_unlocked(p, uid)
+			var cell: HBoxContainer = HBoxContainer.new()
+			cell.add_theme_constant_override("separation", 3)
+			ug.add_child(cell)
+			var ic: TextureRect = UIKit.icon(cell, "unit_" + uid, 30)
+			if locked:
+				ic.modulate = Color(1, 1, 1, 0.35)
+			var nl: Label = UIKit.label(cell, "%s\n× %d" % [GameManager.units[uid]["name"], int(units.get(uid, 0))], 11, UIKit.DIM if locked else Color.WHITE)
+			nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var minus: Button = UIKit.button(cell, "−", func() -> String:
+				units[uid] = int(units.get(uid, 0)) - 1
+				if int(units[uid]) <= 0:
+					units.erase(uid)
+				redraw()
+				return "")
+			minus.disabled = int(units.get(uid, 0)) <= 0
+			var plus: Button = UIKit.button(cell, "+", func() -> String:
+				if MilitaryManager.units_count(units) >= MilitaryManager.TEMPLATE_MAX_UNITS:
+					return "Tümen en fazla %d birlik" % MilitaryManager.TEMPLATE_MAX_UNITS
+				units[uid] = int(units.get(uid, 0)) + 1
+				redraw()
+				return "", "Kilitli birlik de eklenebilir ama teknoloji gelene kadar eğitilemez")
+		UIKit.chip(card, ("Birleşik silah: " + bonus) if bonus != "" else "Birleşik silah bonusu yok", UIKit.GOOD if bonus != "" else UIKit.DIM)
+	if ts.size() < MilitaryManager.TEMPLATE_MAX:
+		UIKit.button(b, "＋ Yeni tümen şablonu", func() -> String:
+			ts.append({ "name": "Yeni Tümen %d" % (ts.size() + 1), "units": { "infantry": 4 } })
+			redraw()
+			return "")

@@ -7,6 +7,7 @@ extends RefCounted
 
 const SERVICE_BUILDINGS: Dictionary = {
 	"police": ["police"], "fire": ["fire_station"], "education": ["school"], "health": ["hospital"], "park": ["park"],
+	"garbage": ["recycling", "incinerator", "landfill"], "death": ["crematorium", "cemetery"],
 }
 const MAX_ACTIONS: int = 2
 const GRID_STEP: int = 6

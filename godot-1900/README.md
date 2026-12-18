@@ -126,6 +126,44 @@ Kendi şehirlerinin her biri 48×48 karelik bir plan ızgarasıdır. Şehir pane
 - **Harita:** şehir yanında Blender ile render edilmiş hava üssü ve park etmiş uçaklar; göreve giden kol uçuşları (gölgeli, jetlerde iz), it dalaşında izli mermiler, bombalanan şehirlerde patlama ve duman. Sol üstte "bombalanıyor" uyarısı.
 - Eski "Savaş Uçağı" kara birliği artık eğitilmez; havacılık bu sistemden yürür (İHA kara birliği duruyor).
 
+## İkmal (`autoloads/SupplyManager.gd`, Ordu paneli → İkmal, harita **Y**)
+- Her il, sahibinin şehirlerinden (ikmal merkezleri) uzaklığa göre bir **ikmal değeri** alır. Menzil temel 1300 birimdir; Demiryolları, İçten Yanmalı Motor ve Lojistik teknolojileri uzatır.
+- **Lojistik merkezi** (şehir paneli → Ordu, 1–3 seviye, 2 ay): şehrin ikmal gücünü artırır. 2. seviyeden sonrası Demiryolları ister. Başkent ve ablukasız liman ek güç verir; düşük istikrar düşürür.
+- Arazi (orman, dağ), kış ayları ve düşman hava üstünlüğü (ikmal yolları bombalanır) ikmali azaltır. Düşman toprağında −%40; müttefik toprağında müttefikin ikmalinin %70'i kullanılır.
+- Ordunun **ikmal oranı** = bulunduğu yerdeki ikmal / birliklerin ihtiyacı (tank ve mekanize 2 kat ister). %100'ün altında saldırı en fazla %50 düşer, %50'nin altında ordu her ay erir. Sınır birliklerinin savunması da cephe ikmaline bağlıdır.
+- **İkmal haritası** (Y): kendi illerin kırmızı → yeşil renklenir, lojistik merkezleri işaretlenir, ordulara akan ikmal kolları ve ordu üstünde ikmal yüzdesi görünür.
+
+## Komutanlar (`autoloads/GeneralManager.gd`, Ordu paneli → Komutanlar)
+- Her devlet 2 tuğgeneralle başlar; şehir sayısına göre en fazla 8 komutan atanabilir.
+- Yetenekler: Saldırı, Savunma, Lojistik, Planlama (1–6). Özellikler: Taarruzcu, Savunma Ustası, Lojistikçi, Dağ Savaşçısı, Zırh Komutanı, Hava-Kara Koordinasyonu, Siper Ustası, Pervasız, Kış Savaşçısı.
+- **Görev:** Taarruz ordusu (gönderilen bir sonraki orduya komuta eder), bir sınır cephesi (savunma, ikmal, tahkim hızı) ya da yedek.
+- Muharebeler deneyim verir; rütbe atlayınca (Tuğgeneral → Mareşal) yetenek ve yeni özellik gelir. Komutan savaşta ölebilir, 67 yaşında emekli olur.
+- Portreler çağa göre üniforma ve şapka değiştirir (Blender, `assets/icons/g_<çağ>_<ten>.png`).
+
+## Tümen şablonları ve birleşik silahlar (Ordu paneli → Tümenler)
+- En fazla 6 şablon, şablon başına en fazla 12 birlik. Şablonlar şehir panelindeki "Tümen eğit" bölümünden tek seferde eğitilir.
+- **Birleşik silah bonusu:** piyade + %15–50 topçu +%10, en az %25 tank + piyade/mekanize +%15, mekanize + topçu +%5, 4+ birlik türü +%5 (en fazla +%25). Garnizon, ordu ve sınır birliklerinin gücüne uygulanır.
+- Yapay zekâ savaşta şablonlarını da eğitir.
+
+## Semtler ve politikalar (şehir görünümü → Semtler)
+- "Semt boya" aracıyla alan seç; en fazla 8 semt. Sağdaki listeden ad değiştir, sil, yeni semt aç.
+- Politikalar semtteki bölge binalarına uygulanır (bina başına aylık altın): Geri dönüşüm, Ağır vasıta yasağı, Enerji tasarrufu, Su tasarrufu, Ücretsiz toplu taşıma, Yüksek yapı yasağı, Turizm teşviki, Yeşil sanayi (Elektronik), Duman dedektörü.
+- "Semtler" katmanı semt sınırlarını, adlarını ve politika simgelerini gösterir.
+
+## Çöp ve cenaze hizmetleri
+- Her bölge binası ayda çöp, her konut cenaze üretir. Kapsama alanındaki binalardan kapasite oranında toplanır; kapsanmayan ya da kapasitesi yetmeyen binalarda birikir (arazi değeri, istikrar düşer; salgın riski artar). Haritada çöp torbaları ve sinekler görünür.
+- **Çöp:** Depolama Alanı (dolar), Çöp Yakma Tesisi (Seri Üretim; dolmaz, elektrik üretir, kirletir), Geri Dönüşüm Merkezi (Elektronik; sanayi üretir).
+- **Cenaze:** Mezarlık (dolar), Krematoryum (Buhar Gücü; dolmaz).
+- Katmanlar: Çöp, Cenaze. Yeni şehirler bir depolama alanı ve mezarlıkla başlar; yapay zekâ belediyesi bu hizmetleri de kurar.
+
+## Afetler
+- **Yangın:** itfaiye kapsaması düşükse daha sık çıkar ve komşu binalara yayılır; kapsama içinde çoğunlukla büyümeden söner. Duman dedektörü politikası riski yarıya indirir.
+- **Deprem** (nadir): binalar seviye kaybeder ya da yıkılır, nüfus ve istikrar düşer.
+- **Sel:** kıyı şehirlerinde, ilkbaharda iki kat sık; kıyıya yakın binalar su altında kalır.
+- **Salgın:** sağlık kapsaması düşük, cenaze ve çöp birikmişse çıkar; birkaç ay boyunca nüfus her ay %1 azalır, mutluluk düşer.
+- **Endüstriyel kaza:** sanayi bölgesinde yangın ve kimyasal sızıntı (aylarca kirlilik). Yeşil sanayi riski azaltır.
+- Yıkılan binaların yerinde birkaç ay **enkaz** kalır (buldozerle hemen temizlenir). **Afet Koordinasyon Merkezi** (Radyo) kapsama alanında yangın yayılmasını, deprem ve sel hasarını yarıya indirir, salgınları kısaltır. Son afetler Semtler panelinde listelenir.
+
 ## Ses ve içerik
 - `autoloads/AudioManager.gd`: ses dosyası kullanmadan kodla üretilen efektler ve çağa göre değişen döngüsel müzik. **M** tuşu sesi kapatır/açar.
 - Yeni birimler: Topçu, Mekanize Piyade, Füze Bataryası. Yeni binalar: Liman, Banka, Hastane, Silah Fabrikası. Yeni teknoloji: Topçu Birlikleri.

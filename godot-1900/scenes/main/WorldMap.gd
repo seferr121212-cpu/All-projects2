@@ -13,6 +13,7 @@ const FLEET_LAYER: GDScript = preload("res://scenes/main/FleetLayer.gd")
 const WORLD_ROADS: GDScript = preload("res://scenes/main/WorldRoads.gd")
 const WORLD_LIFE: GDScript = preload("res://scenes/main/WorldLife.gd")
 const AIR_LAYER: GDScript = preload("res://scenes/main/AirLayer.gd")
+const SUPPLY_LAYER: GDScript = preload("res://scenes/main/SupplyLayer.gd")
 const NIGHT_LIGHTS: GDScript = preload("res://scenes/main/NightLights.gd")
 ## Gece-gündüz döngüsü (gerçek saniye; oyun duraklayınca durur).
 const DAY_LENGTH: float = 90.0
@@ -276,9 +277,12 @@ func _spawn_cities() -> void:
 	AIController.reset()
 	CityPlanner.reset()
 	AirManager.reset()
+	SupplyManager.reset()
+	GeneralManager.setup_world()
 	if not _map_data.is_empty():
 		BorderManager.setup(_map_data, _city_of_map)
 		NavalManager.setup(_map_data, _city_of_map)
+		SupplyManager.refresh()
 		_overlay = BORDER_OVERLAY.new()
 		_overlay.name = "Borders"
 		add_child(_overlay)
@@ -304,6 +308,9 @@ func _spawn_cities() -> void:
 		var life: Node2D = WORLD_LIFE.new()
 		life.name = "Life"
 		add_child(life)
+		var sup: Node2D = SUPPLY_LAYER.new()
+		sup.name = "Supply"
+		add_child(sup)
 		var air: Node2D = AIR_LAYER.new()
 		air.name = "Air"
 		add_child(air)

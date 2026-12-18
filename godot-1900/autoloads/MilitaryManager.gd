@@ -26,6 +26,7 @@ const DEMOBILIZE_RETURN: float = 0.7      # terhiste geri dönen işgücü
 var armies: Dictionary = {}   # id -> { id, owner, units, pos, from, to, speed }
 var mobilization: Dictionary = {}   # f -> 0..2
 var exhaustion: Dictionary = {}     # f -> 0..100 savaş yorgunluğu
+var templates: Dictionary = {}      # f -> [{ name, units }]
 var _next_id: int = 0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
@@ -38,6 +39,7 @@ func _ready() -> void:
 func reset() -> void:
 	mobilization.clear()
 	exhaustion.clear()
+	templates.clear()
 	for id: int in armies.keys():
 		army_removed.emit(id)
 	armies.clear()
@@ -57,14 +59,59 @@ func power_attack(units: Dictionary, f: int) -> float:
 	var p: float = 0.0
 	for u: String in units:
 		p += units[u] * float(GameManager.units[u]["attack"])
-	return p * (1.0 + TechManager.bonus(f, "attack_mult"))
+	return p * (1.0 + TechManager.bonus(f, "attack_mult")) * combined_mult(units)
+
+
+## Birleşik silah bonusu: piyade+topçu, zırh+piyade/mekanize, çok yönlü tümen.
+func combined_mult(units: Dictionary) -> float:
+	var inf: float = float(units.get("infantry", 0))
+	var art: float = float(units.get("artillery", 0))
+	var tank: float = float(units.get("tank", 0))
+	var mech: float = float(units.get("mech", 0))
+	var m: float = 1.0
+	if inf > 0.0 and art > 0.0:
+		var r: float = art / (inf + art)
+		if r >= 0.15 and r <= 0.5:
+			m += 0.10
+	if tank > 0.0 and (mech + inf) > 0.0 and tank / (tank + mech + inf) >= 0.25:
+		m += 0.15
+	if mech > 0.0 and art > 0.0:
+		m += 0.05
+	var kinds: int = 0
+	for u: String in units:
+		if int(units[u]) > 0:
+			kinds += 1
+	if kinds >= 4:
+		m += 0.05
+	return minf(m, 1.25)
+
+
+func combined_text(units: Dictionary) -> String:
+	var parts: PackedStringArray = []
+	var inf: float = float(units.get("infantry", 0))
+	var art: float = float(units.get("artillery", 0))
+	var tank: float = float(units.get("tank", 0))
+	var mech: float = float(units.get("mech", 0))
+	if inf > 0.0 and art > 0.0 and art / (inf + art) >= 0.15 and art / (inf + art) <= 0.5:
+		parts.append("Piyade-topçu +%10")
+	if tank > 0.0 and (mech + inf) > 0.0 and tank / (tank + mech + inf) >= 0.25:
+		parts.append("Zırhlı yarma +%15")
+	if mech > 0.0 and art > 0.0:
+		parts.append("Mekanize ateş desteği +%5")
+	var kinds: int = 0
+	for u: String in units:
+		if int(units[u]) > 0:
+			kinds += 1
+	if kinds >= 4:
+		parts.append("Çok yönlü tümen +%5")
+	return ", ".join(parts)
 
 
 func power_defense(units: Dictionary, f: int) -> float:
 	var p: float = 0.0
 	for u: String in units:
 		p += units[u] * float(GameManager.units[u]["defense"])
-	return p * (1.0 + TechManager.bonus(f, "defense_mult"))
+	return p * (1.0 + TechManager.bonus(f, "defense_mult")) * combined_mult(units)
 
 
 func city_defense(city_id: int) -> float:
@@ -230,6 +277,77 @@ func can_train(city_id: int, uid: String) -> String:
 	return ""
 
 
+# --- Tümen şablonları ----------------------------------------------------------------
+
+const DEFAULT_TEMPLATES: Array = [
+	{ "name": "Piyade Tümeni", "units": { "infantry": 6 } },
+	{ "name": "Topçu Destekli Piyade", "units": { "infantry": 4, "artillery": 2 } },
+	{ "name": "Zırhlı Tümen", "units": { "tank": 3, "mech": 2, "artillery": 1 } },
+]
+const TEMPLATE_MAX_UNITS: int = 12
+const TEMPLATE_MAX: int = 6
+
+
+func templates_of(f: int) -> Array:
+	if not templates.has(f):
+		templates[f] = DEFAULT_TEMPLATES.duplicate(true)
+	return templates[f]
+
+
+func template_cost(f: int, units: Dictionary) -> Dictionary:
+	var out: Dictionary = { "industry": 0.0, "gold": 0.0, "manpower": 0.0, "months": 0 }
+	for u: String in units:
+		var c: Dictionary = unit_cost(f, u)
+		out["industry"] += float(c.get("industry", 0.0)) * int(units[u])
+		out["gold"] += float(c.get("gold", 0.0)) * int(units[u])
+		out["manpower"] += float(GameManager.units[u]["cost"]["manpower"]) * int(units[u])
+		out["months"] = maxi(int(out["months"]), train_months(f, u) + 1)
+	return out
+
+
+func can_train_template(city_id: int, idx: int) -> String:
+	var c: Dictionary = EconomyManager.cities.get(city_id, {})
+	if c.is_empty():
+		return "Geçersiz"
+	var f: int = c["owner"]
+	var ts: Array = templates_of(f)
+	if idx < 0 or idx >= ts.size():
+		return "Şablon yok"
+	var units: Dictionary = ts[idx]["units"]
+	if units_count(units) == 0:
+		return "Şablon boş"
+	if int(c["buildings"].get("barracks", 0)) <= 0:
+		return "Kışla gerekli"
+	for u: String in units:
+		if not TechManager.is_unit_unlocked(f, u) or GameManager.units[u].get("hidden", false):
+			return "Kilitli birlik: %s" % GameManager.units[u]["name"]
+	if c["train_queue"].size() >= MAX_TRAIN_QUEUE:
+		return "Eğitim kuyruğu dolu"
+	var cost: Dictionary = template_cost(f, units)
+	if float(c["manpower"]) < float(cost["manpower"]) - 0.001:
+		return "Yetersiz işgücü (%d)" % roundi(cost["manpower"])
+	if not EconomyManager.can_afford(f, { "industry": cost["industry"], "gold": cost["gold"] }):
+		return "Yetersiz kaynak"
+	return ""
+
+
+## Tüm tümen tek seferde eğitilir (en uzun birlik süresi + 1 ay).
+func train_template(city_id: int, idx: int) -> String:
+	var err: String = can_train_template(city_id, idx)
+	if err != "":
+		return err
+	var c: Dictionary = EconomyManager.cities[city_id]
+	var f: int = c["owner"]
+	var t: Dictionary = templates_of(f)[idx]
+	var cost: Dictionary = template_cost(f, t["units"])
+	EconomyManager.spend(f, { "industry": cost["industry"], "gold": cost["gold"] })
+	c["manpower"] -= float(cost["manpower"])
+	c["train_queue"].append({ "unit": t["units"].keys()[0], "units": t["units"].duplicate(), "name": t["name"],
+		"remaining": int(cost["months"]), "total": int(cost["months"]) })
+	EconomyManager.city_changed.emit(city_id)
+	return ""
+
+
 func queue_train(city_id: int, uid: String) -> String:
 	var err: String = can_train(city_id, uid)
 	if err != "":
@@ -261,10 +379,16 @@ func _on_month(_y: int, _m: int) -> void:
 		item["remaining"] -= 1
 		if item["remaining"] <= 0:
 			c["train_queue"].pop_front()
-			var uid: String = item["unit"]
-			c["garrison"][uid] = c["garrison"].get(uid, 0) + 1
-			if c["owner"] == GameManager.PLAYER_ID:
-				GameManager.notify("%s: %s eğitildi." % [c["name"], GameManager.units[uid]["name"]], "good")
+			if item.has("units"):
+				for u: String in item["units"]:
+					c["garrison"][u] = c["garrison"].get(u, 0) + int(item["units"][u])
+				if c["owner"] == GameManager.PLAYER_ID:
+					GameManager.notify("%s: %s hazır (%d birlik)." % [c["name"], item["name"], units_count(item["units"])], "good")
+			else:
+				var uid: String = item["unit"]
+				c["garrison"][uid] = c["garrison"].get(uid, 0) + 1
+				if c["owner"] == GameManager.PLAYER_ID:
+					GameManager.notify("%s: %s eğitildi." % [c["name"], GameManager.units[uid]["name"]], "good")
 		EconomyManager.city_changed.emit(id)
 
 
@@ -417,12 +541,14 @@ func _battle(a: Dictionary, t: Dictionary) -> void:
 	if a.get("landing", false):
 		att *= NavalManager.landing_mult(att_f)
 	var defense: float = city_defense(t["id"]) * _rng.randf_range(0.9, 1.1)
-	# Hava: üstünlük ve yakın hava desteği
-	att *= AirManager.ground_mult(att_f, t["id"])
+	# Hava: üstünlük ve yakın hava desteği (komutanın hava-kara koordinasyonu)
+	att *= 1.0 + (AirManager.ground_mult(att_f, t["id"]) - 1.0) * GeneralManager.cas_factor(a)
+	# İkmal ve komutan
+	att *= SupplyManager.battle_mult(SupplyManager.army_ratio(a)) * GeneralManager.attack_mult(a)
 	defense *= AirManager.ground_mult(def_f, t["id"])
 	var involves_player: bool = att_f == GameManager.PLAYER_ID or def_f == GameManager.PLAYER_ID
 	if att > defense:
-		var survivors: Dictionary = _scale(a["units"], clampf(1.0 - defense / att, 0.25, 1.0))
+		var survivors: Dictionary = _scale(a["units"], clampf(1.0 - defense / att * GeneralManager.loss_mult(a), 0.25, 1.0))
 		record_loss(att_f, units_count(a["units"]) - units_count(survivors))
 		record_loss(def_f, units_count(t["garrison"]) + 2)
 		t["owner"] = att_f
@@ -439,6 +565,7 @@ func _battle(a: Dictionary, t: Dictionary) -> void:
 			t["buildings"][b] -= 1
 			if t["buildings"][b] <= 0:
 				t["buildings"].erase(b)
+		GeneralManager.after_battle(a, true, false)
 		_remove_army(a["id"])
 		DiplomacyManager.on_city_lost(def_f)
 		EconomyManager.invalidate()
@@ -453,6 +580,7 @@ func _battle(a: Dictionary, t: Dictionary) -> void:
 		t["garrison"] = _scale(t["garrison"], 1.0 - loss)
 		record_loss(def_f, before - units_count(t["garrison"]))
 		record_loss(att_f, units_count(a["units"]))
+		GeneralManager.after_battle(a, false, true)
 		_remove_army(a["id"])
 		EconomyManager.city_changed.emit(t["id"])
 		if involves_player:

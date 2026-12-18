@@ -487,7 +487,7 @@ func _on_month(_y: int, _m: int) -> void:
 			_disband_front(f, g)
 			continue
 		var cap: float = 0.6 + 0.1 * _avg_level(f, g, "trench") + 0.1 * _avg_level(f, g, "bunker")
-		fr["entrench"] = minf(cap, float(fr["entrench"]) + float(STANCES[int(fr["stance"])]["entrench"]))
+		fr["entrench"] = minf(cap, float(fr["entrench"]) + float(STANCES[int(fr["stance"])]["entrench"]) * GeneralManager.entrench_mult(f, g))
 	# Bakım altın oranlarına (bütçe) dahildir; hazine eksideyse cephelerde moral çöker.
 	for f: int in DiplomacyManager.alive_factions():
 		if upkeep(f) > 0.0 and EconomyManager.faction_totals(f)["gold"] < 0.0:
@@ -660,7 +660,7 @@ func _border_battle(a: Dictionary, pid: int, f: int, g: int, detected: bool) -> 
 	if not detected and level(pid, "surveil") == 0:
 		defense *= 0.75
 	# Saldırı: arazi kara birliklerini, hava savunması hava birliklerini zayıflatır.
-	var terrain_mod: float = float(TERRAIN.get(provinces[pid]["terrain"], TERRAIN["plain"])["att"])
+	var terrain_mod: float = GeneralManager.terrain_mod(a, float(TERRAIN.get(provinces[pid]["terrain"], TERRAIN["plain"])["att"]))
 	var aa: int = level(pid, "aa")
 	var land: Dictionary = {}
 	var air: Dictionary = {}
@@ -673,8 +673,11 @@ func _border_battle(a: Dictionary, pid: int, f: int, g: int, detected: bool) -> 
 			+ MilitaryManager.power_attack(air, f) * maxf(0.2, 1.0 - 0.15 * aa)
 	if a.get("landing", false):
 		att *= NavalManager.landing_mult(f)
-	att *= _rng.randf_range(0.9, 1.1) * AirManager.ground_mult(f, int(provinces[pid]["city"]))
-	defense *= _rng.randf_range(0.9, 1.1) * AirManager.ground_mult(g, int(provinces[pid]["city"]))
+	var rc: int = int(provinces[pid]["city"])
+	att *= _rng.randf_range(0.9, 1.1) * (1.0 + (AirManager.ground_mult(f, rc) - 1.0) * GeneralManager.cas_factor(a))
+	att *= SupplyManager.battle_mult(SupplyManager.army_ratio(a)) * GeneralManager.attack_mult(a)
+	defense *= _rng.randf_range(0.9, 1.1) * AirManager.ground_mult(g, rc)
+	defense *= (0.7 + 0.3 * SupplyManager.front_ratio(g, f)) * GeneralManager.front_defense_mult(g, f)
 	var p: int = GameManager.PLAYER_ID
 	var involves: bool = f == p or g == p
 	var pname: String = provinces[pid]["name"]
@@ -685,6 +688,8 @@ func _border_battle(a: Dictionary, pid: int, f: int, g: int, detected: bool) -> 
 		a["units"] = MilitaryManager._scale(a["units"], clampf(1.0 - 0.6 * defense / att, 0.3, 1.0))
 		fr["units"] = MilitaryManager._scale(fr["units"], clampf(0.5 - 0.4 * att / maxf(defense, 1.0), 0.1, 0.5))
 		fr["entrench"] = float(fr["entrench"]) * 0.3
+		GeneralManager.after_battle(a, true, false)
+		GeneralManager.front_battle(g, f, false)
 		for t: String in ["bunker", "trench", "outpost"]:
 			if level(pid, t) > 0:
 				forts[pid][t] = level(pid, t) - 1
@@ -701,6 +706,8 @@ func _border_battle(a: Dictionary, pid: int, f: int, g: int, detected: bool) -> 
 		a["units"] = MilitaryManager._scale(a["units"], clampf(1.0 - 0.6 * (1.0 - ratio * 0.5), 0.0, 0.8))
 		fr["units"] = MilitaryManager._scale(fr["units"], clampf(1.0 - 0.3 * ratio, 0.5, 1.0))
 		border_battle.emit(provinces[pid]["center"], true)
+		GeneralManager.after_battle(a, false, a["units"].is_empty())
+		GeneralManager.front_battle(g, f, true)
 		MilitaryManager.record_loss(f, a_before - MilitaryManager.units_count(a["units"]))
 		MilitaryManager.record_loss(g, d_before - MilitaryManager.units_count(fr["units"]))
 		if involves:

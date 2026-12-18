@@ -1897,6 +1897,278 @@ def do_air():
         render_sprite(sc, cam, "a_base", 80.0, 128, 128, look_up=2.0, folder=ICONS)
 
 
+# --- İkmal, komutanlar, çöp/mezarlık/afet binaları ---------------------------------------------
+def _truck(x, y, rot, mt, body, canvas=True):
+    c, s_ = math.cos(rot), math.sin(rot)
+    def p(dx, dy):
+        return x + dx * c - dy * s_, y + dx * s_ + dy * c
+    cx, cy = p(1.6, 0)
+    box(cx, cy, 0.45, 1.3, 2.0, 1.5, body, rot)
+    box(*p(1.95, 0), 1.3, 0.3, 1.7, 0.5, mt["glass"], rot)
+    bx, by = p(-0.8, 0)
+    box(bx, by, 0.55, 3.2, 2.1, 0.5, body, rot)
+    if canvas:
+        gable(bx, by, 1.05, 3.2, 2.1, 1.1, material("canvas", base=(110, 116, 80), rough=0.9), rot, 0.02)
+    for dx in (-1.6, 0.0, 1.6):
+        for dy in (-0.95, 0.95):
+            wx, wy = p(dx, dy)
+            o = cyl(wx, wy, 0.45, 0.45, 0.35, mt["dark"], 12)
+            o.rotation_euler = (math.pi / 2, 0, rot)
+            o.location = (wx, wy, 0.45)
+
+
+def _depot_icon(mt):
+    wall = material("dep_wall", base=(150, 140, 118), detail="concrete_wall_007", tex_scale=0.4)
+    box(-1.5, 2.0, 0, 11.0, 6.0, 4.2, wall)
+    gable(-1.5, 2.0, 4.2, 11.0, 6.0, 1.6, mt["metal"])
+    for k in range(3):
+        box(-5.0 + k * 3.5, -1.02, 0, 2.4, 0.1, 3.2, mt["dark"])
+    crate = material("crate", base=(150, 110, 60), rough=0.8)
+    for i in range(3):
+        for j in range(2):
+            for h in range(2 - (i + j) % 2):
+                box(4.6 + i * 1.2, -2.2 + j * 1.2, h * 1.1, 1.05, 1.05, 1.05, crate)
+    drum = material("drum", base=(60, 90, 50), rough=0.5, metal=0.4)
+    for i in range(4):
+        cyl(-6.8 + (i % 2) * 0.9, -2.6 - (i // 2) * 0.9, 0, 0.4, 1.2, drum, 12)
+    _truck(-2.0, -4.2, 0.0, mt, mt["olive"])
+    _truck(2.6, -5.8, 0.0, mt, mt["olive"])
+    box(0, 0, 0, 18, 13, 0.04, material("yard", base=(118, 112, 96), rough=0.95))
+
+
+def _division_icon(mt):
+    p = mt["olive"]
+    tank_m(1.8, 1.0, mt, p, 0.0)
+    artillery_m(-2.6, 1.6, mt, p, 0.0)
+    for i, (x, y) in enumerate(((-1.6, -2.0), (-0.6, -2.6), (0.4, -2.0), (1.4, -2.6), (2.4, -2.0))):
+        soldier(x, y, mt, mt["uniform"], mt["helmet"])
+    cyl(-3.8, -1.4, 0, 0.05, 4.2, mt["metal"], 6)
+    box(-3.2, -1.4, 3.5, 1.2, 0.04, 0.75, material("div_flag", base=(190, 40, 40)))
+
+
+ERA_UNI = [((52, 62, 88), (200, 40, 40)), ((92, 96, 72), (170, 40, 40)), ((80, 92, 60), (190, 150, 50)), ((62, 74, 66), (40, 90, 160))]
+SKINS = [(236, 196, 164), (198, 150, 108), (128, 88, 60)]
+HAIR = [(90, 70, 50), (40, 32, 26), (24, 20, 18)]
+
+
+def _general_bust(mt, era, skin):
+    uni = material("gen_uni%d" % era, base=ERA_UNI[era][0], rough=0.7)
+    tab = material("gen_tab%d" % era, base=ERA_UNI[era][1], rough=0.5)
+    gold = material("gen_gold", base=(240, 190, 70), rough=0.25, metal=1.0)
+    sk = material("gen_skin%d" % skin, base=SKINS[skin], rough=0.55)
+    hair = material("gen_hair%d" % skin, base=HAIR[skin], rough=0.8)
+    dark = material("gen_dark", base=(20, 20, 22), rough=0.3)
+    cyl(0, 0, 0, 1.25, 1.5, uni, 32, 1.05)                       # gövde
+    sphere(-1.05, 0, 1.38, 0.5, uni, 3, 0.55)                      # omuzlar
+    sphere(1.05, 0, 1.38, 0.5, uni, 3, 0.55)
+    for sx in (-1, 1):
+        box(sx * 1.05, 0, 1.55, 0.75, 0.55, 0.1, gold)            # apolet
+        for k in range(era % 2 + 1):
+            sphere(sx * (0.85 + k * 0.22), -0.2, 1.67, 0.07, material("star", base=(250, 250, 240), metal=0.8), 1)
+    box(-0.35, -0.86, 1.25, 0.32, 0.1, 0.22, tab)                 # yaka
+    box(0.35, -0.86, 1.25, 0.32, 0.1, 0.22, tab)
+    cols = [(200, 40, 40), (40, 90, 200), (230, 190, 60), (40, 150, 80), (240, 240, 240)]
+    for i in range(3 + era):
+        box(-0.75 + (i % 3) * 0.24, -1.12, 0.95 - (i // 3) * 0.16, 0.2, 0.06, 0.12, material("rib%d" % i, base=cols[i % 5], rough=0.5))
+    for k in range(3):
+        sphere(0, -1.14, 0.25 + k * 0.35, 0.06, gold, 1)
+    cyl(0, 0, 1.45, 0.3, 0.5, sk, 16)                               # boyun
+    sphere(0, 0, 2.3, 0.56, sk, 3, 1.18)                            # baş
+    sphere(-0.55, 0, 2.3, 0.13, sk, 2)
+    sphere(0.55, 0, 2.3, 0.13, sk, 2)
+    for sx in (-1, 1):
+        sphere(sx * 0.2, -0.5, 2.38, 0.06, dark, 1)
+        box(sx * 0.2, -0.52, 2.5, 0.2, 0.04, 0.04, hair)
+    sphere(0, -0.58, 2.22, 0.09, sk, 1, 1.3)
+    if era == 0 or skin == 1:
+        box(0, -0.54, 2.08, 0.36, 0.08, 0.07, hair)                 # bıyık
+    box(0, -0.5, 1.98, 0.18, 0.04, 0.03, material("lip", base=(150, 80, 70)))
+    for sx in (-1, 1):
+        box(sx * 0.5, 0.05, 2.5, 0.12, 0.5, 0.3, hair)
+    if era == 3:                                                    # bere
+        sphere(0.12, 0.05, 2.86, 0.6, uni, 3, 0.35)
+        box(-0.25, -0.5, 2.86, 0.18, 0.06, 0.22, gold)
+    else:
+        top_r = [0.58, 0.72, 0.7][era]
+        cyl(0, 0, 2.72, 0.6, 0.28, uni, 28, top_r)                  # şapka gövdesi
+        cyl(0, 0, 3.0, top_r, 0.12 if era else 0.08, uni, 28)
+        cyl(0, 0, 2.72, 0.61, 0.1, tab if era else dark, 28)        # şerit
+        v = cyl(0, -0.45, 2.66, 0.34, 0.05, dark, 20)               # siperlik
+        v.scale = (1.0, 0.6, 1.0)
+        box(0, -0.62, 2.88, 0.22, 0.04, 0.2, gold)                  # arma
+
+
+def render_front(sc, cam, name, width, res, center_z):
+    cam.rotation_euler = (math.radians(84), 0, 0)
+    cam.location = (0, -60, center_z + 60 * math.tan(math.radians(6)))
+    cam.data.ortho_scale = width
+    sc.render.resolution_x = int(res * RESF)
+    sc.render.resolution_y = int(res * RESF)
+    sc.render.resolution_percentage = 100
+    sc.render.filepath = os.path.join(ICONS, name + ".png")
+    bpy.ops.render.render(write_still=True)
+    print("sprite", name)
+
+
+def _landfill(mt):
+    dirt = material("lf_dirt", base=(110, 92, 70), detail="dry_ground_01", tex_scale=0.4, rough=0.95)
+    box(0, 0, 0, 15.4, 15.4, 0.08, dirt)
+    rng = _plan_rng(77)
+    trash_cols = [(70, 70, 75), (150, 140, 120), (60, 90, 140), (170, 60, 50), (200, 200, 190), (90, 110, 60)]
+    for k, (x, y, r) in enumerate(((-3.2, 2.5, 3.8), (2.6, -1.6, 3.2), (3.8, 4.2, 2.2))):
+        sphere(x, y, 0, r, material("lf_heap%d" % k, base=(96, 88, 78), rough=0.95), 3, 0.42)
+        for i in range(26):
+            a = rng.uniform(0, math.tau)
+            rr = rng.uniform(0, r * 0.85)
+            h = math.sqrt(max(0.0, 1 - (rr / r) ** 2)) * r * 0.42
+            box(x + math.cos(a) * rr, y + math.sin(a) * rr, h - 0.1, rng.uniform(0.25, 0.6), rng.uniform(0.25, 0.6), 0.25,
+                material("trash%d" % (i % 6), base=trash_cols[i % 6], rough=0.7), rng.uniform(0, 3))
+    yel = material("dozer", base=(230, 170, 30), rough=0.5)
+    box(-1.0, -4.8, 0.3, 2.4, 1.6, 1.0, yel)
+    box(-0.6, -4.8, 1.3, 1.0, 1.2, 0.9, mt["glass"])
+    box(0.5, -4.8, 0.0, 0.2, 2.2, 0.8, mt["metal"])
+    box(-5.6, -5.4, 0, 3.0, 2.2, 2.2, material("lf_cabin", base=(220, 214, 196), windows=((40, 50, 60), 1.0, 1.0, 0.4)))
+    for i in range(16):
+        t = i / 16.0
+        for x, y in ((-7.6 + 15.2 * t, -7.6), (-7.6 + 15.2 * t, 7.6), (-7.6, -7.6 + 15.2 * t), (7.6, -7.6 + 15.2 * t)):
+            cyl(x, y, 0, 0.06, 1.4, mt["metal"], 6)
+    _truck(-4.5, 0.0, math.pi / 2, mt, material("gtruck", base=(60, 140, 70)), canvas=False)
+
+
+def _incinerator(mt):
+    box(-1.5, 1.0, 0, 9.5, 8.0, 5.5, mt["factory"])
+    box(-1.5, 1.0, 5.5, 9.7, 8.2, 0.3, mt["dark"])
+    box(5.0, -3.0, 0, 4.0, 4.0, 3.0, mt["concrete_flat"])
+    band = material("stack_red", base=(200, 50, 40), rough=0.5)
+    cyl(4.8, 4.4, 0, 1.2, 18.0, mt["concrete_flat"], 20, 0.85)
+    for k in range(3):
+        cyl(4.8, 4.4, 12.0 + k * 2.2, 0.98 - k * 0.04, 0.9, band, 20)
+    cyl(-6.0, -4.5, 0, 1.6, 5.0, material("silo", base=(170, 174, 178), rough=0.4, metal=0.5), 20)
+    o = box(-3.2, -4.0, 2.0, 6.0, 0.7, 0.4, mt["metal"])
+    o.rotation_euler = (0, -0.35, 0.3)
+    for k in range(4):
+        box(-6.0 + k * 1.3, -6.6, 0, 1.1, 1.6, 1.1, material("bin%d" % k, base=(60, 80 + k * 20, 70), rough=0.6, metal=0.3))
+
+
+def _recycling(mt):
+    hall = material("rc_hall", base=(214, 218, 210), windows=((70, 110, 140), 2.0, 1.4, 0.4), roof=(70, 140, 90))
+    box(-1.0, 1.5, 0, 11.0, 7.5, 4.8, hall)
+    box(-1.0, 1.5, 4.8, 11.2, 7.7, 0.25, material("rc_roof", base=(70, 150, 95), rough=0.5))
+    solar = mt["solar"]
+    for i in range(4):
+        box(-5.0 + i * 2.7, 1.5, 5.1, 2.3, 6.0, 0.1, solar)
+    cols = [(40, 100, 200), (40, 160, 70), (240, 200, 40), (200, 70, 50)]
+    for i, col in enumerate(cols):
+        box(-5.8 + i * 2.6, -4.6, 0, 2.2, 2.4, 1.5, material("rc_c%d" % i, base=col, rough=0.5, metal=0.2))
+    box(5.6, -3.8, 0, 3.6, 3.6, 0.6, material("bales", base=(170, 150, 110)))
+    for k in range(3):
+        box(5.6, -3.8, 0.6 + k * 0.7, 3.0, 3.0, 0.6, material("bale%d" % k, base=(120 + k * 30, 140, 160 - k * 30)))
+    sphere(6.2, 4.8, 0, 1.4, material("rc_logo", base=(40, 170, 80), rough=0.4), 2, 0.25)
+
+
+def _cemetery(mt):
+    box(0, 0, 0, 15.4, 15.4, 0.08, mt["grass"])
+    path = material("cm_path", base=(196, 186, 160), rough=0.9)
+    box(0, 0, 0.06, 1.6, 15.4, 0.04, path)
+    box(0, 0, 0.06, 15.4, 1.4, 0.04, path)
+    stone = material("headstone", base=(170, 170, 168), rough=0.6)
+    stone2 = material("headstone2", base=(120, 118, 116), rough=0.6)
+    rng = _plan_rng(5)
+    for qx in (-1, 1):
+        for qy in (-1, 1):
+            for i in range(4):
+                for j in range(3):
+                    x = qx * (1.8 + i * 1.4)
+                    y = qy * (1.6 + j * 1.9)
+                    box(x, y, 0.06, 0.7, 0.18, rng.uniform(0.55, 0.9), stone if (i + j) % 3 else stone2)
+                    box(x, y + qy * 0.0 - 0.6, 0.06, 0.6, 1.0, 0.08, material("grave", base=(80, 100, 60)))
+    cyp = mt["leaf"]
+    for x, y in ((-7.0, -7.0), (-7.0, 7.0), (7.0, -7.0), (7.0, 7.0), (-7.0, 0.0), (7.0, 0.0), (0.0, 7.0)):
+        cyl(x, y, 0, 0.12, 1.0, mt["bark"], 6)
+        cyl(x, y, 0.8, 0.6, 4.6, cyp, 10, 0.05)
+    box(0, -6.4, 0, 3.0, 2.4, 2.6, mt["stone"])
+    gable(0, -6.4, 2.6, 3.0, 2.4, 1.3, mt["grey_roof"])
+    box(0, -6.4, 3.6, 0.15, 0.15, 1.6, mt["metal"])
+    for i in range(20):
+        t = i / 20.0
+        for x, y in ((-7.6 + 15.2 * t, -7.6), (-7.6 + 15.2 * t, 7.6), (-7.6, -7.6 + 15.2 * t), (7.6, -7.6 + 15.2 * t)):
+            box(x, y, 0, 0.35, 0.35, 0.9, mt["stone"])
+
+
+def _crematorium(mt):
+    box(0, 0.5, 0, 5.6, 4.6, 3.4, mt["stone"])
+    gable(0, 0.5, 3.4, 5.6, 4.6, 1.6, mt["grey_roof"])
+    cyl(2.0, 1.6, 0, 0.6, 7.5, mt["brick_house"], 12, 0.45)
+    box(-1.0, -2.3, 0, 2.4, 1.4, 2.6, mt["stone"])
+    for x in (-1.9, -0.1):
+        cyl(x, -3.0, 0, 0.16, 2.6, mt["white"], 8)
+    for x, y in ((-3.2, -3.0), (3.2, -3.0)):
+        cyl(x, y, 0, 0.1, 0.8, mt["bark"], 6)
+        cyl(x, y, 0.6, 0.45, 3.2, mt["leaf"], 10, 0.05)
+
+
+def _disaster_center(mt):
+    wall = material("dc_wall", base=(232, 226, 214), windows=((60, 80, 100), 1.6, 1.4, 0.45))
+    orange = material("dc_orange", base=(235, 110, 30), rough=0.5)
+    box(-2.2, 1.8, 0, 9.0, 7.0, 6.0, wall)
+    box(-2.2, 1.8, 6.0, 9.2, 7.2, 0.3, mt["dark"])
+    box(-2.2, -1.75, 4.2, 9.0, 0.08, 0.9, orange)
+    pad = material("helipad", base=(70, 74, 78), rough=0.8)
+    cyl(-2.2, 1.8, 6.3, 3.0, 0.08, pad, 32)
+    white = mt["white"]
+    box(-3.0, 1.8, 6.4, 0.35, 2.4, 0.02, white)
+    box(-1.4, 1.8, 6.4, 0.35, 2.4, 0.02, white)
+    box(-2.2, 1.8, 6.4, 1.6, 0.35, 0.02, white)
+    for k in range(3):
+        box(4.8, 4.0 - k * 3.0, 0, 2.6, 2.6, 3.2, material("dc_bay%d" % k, base=(200, 60, 40), rough=0.6))
+    _truck(4.0, -5.2, 0.0, mt, orange, canvas=False)
+    for x in (5.5,):
+        for k in range(6):
+            box(x - 5.0, -5.6, k * 1.6, 0.25, 0.25, 1.6, mt["metal"])
+        cyl(x - 5.0, -5.6, 9.6, 0.5, 0.8, material("siren", base=(210, 30, 30), emit=0.6), 12)
+
+
+NEW_PLAN = {"landfill": (_landfill, 2, 1.0), "incinerator": (_incinerator, 2, 1.6), "recycling": (_recycling, 2, 1.1),
+            "cemetery": (_cemetery, 2, 1.0), "crematorium": (_crematorium, 1, 1.5), "disaster_center": (_disaster_center, 2, 1.3)}
+
+
+def do_new():
+    only = os.environ.get("NEW_ONLY", "")
+    os.makedirs(PLAN, exist_ok=True)
+    for name, (fn, size, hr) in NEW_PLAN.items():
+        if not only or name in only.split(","):
+            _plan_render(name, fn, size, hr)
+    if not only or "depot" in only:
+        sc, cam = reset_scene()
+        _mats.clear()
+        mt = unit_mats(M())
+        _depot_icon(mt)
+        render_sprite(sc, cam, "b_depot", 19.0, 128, 128, look_up=2.4, folder=ICONS)
+    if not only or "division" in only:
+        sc, cam = reset_scene()
+        sc.objects["Ground"].hide_render = True
+        _mats.clear()
+        mt = unit_mats(M())
+        _division_icon(mt)
+        render_sprite(sc, cam, "u_division", 10.5, 128, 128, look_up=1.0, folder=ICONS)
+    if not only or "general" in only:
+        for era in range(4):
+            for skin in range(3):
+                sc, cam = reset_scene()
+                sc.objects["Ground"].hide_render = True
+                sun = sc.objects["Sun"]
+                sun.rotation_euler = (math.radians(55), 0, math.radians(-25))
+                fill = bpy.data.lights.new("Fill", "SUN")
+                fill.energy = 1.4
+                fo = bpy.data.objects.new("Fill", fill)
+                fo.rotation_euler = (math.radians(70), 0, math.radians(40))
+                sc.collection.objects.link(fo)
+                _mats.clear()
+                mt = unit_mats(M())
+                _general_bust(mt, era, skin)
+                render_front(sc, cam, "g_%d_%d" % (era, skin), 3.3, 128, 2.1)
+
+
 if __name__ == "__main__":
     if WHAT in ("plan",):
         do_plan()
@@ -1916,6 +2188,8 @@ if __name__ == "__main__":
         do_ui()
     if WHAT in ("air", "all", "extra"):
         do_air()
+    if WHAT in ("new", "all", "extra"):
+        do_new()
     with open(META_PATH, "w") as f:
         json.dump(META, f, indent=1)
     print("SPRITES DONE")

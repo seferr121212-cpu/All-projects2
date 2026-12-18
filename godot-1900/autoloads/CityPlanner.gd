@@ -41,7 +41,39 @@ const LINE_KINDS: Dictionary = {
 const LINE_COLORS: Array[Color] = [Color("f59e0b"), Color("ef4444"), Color("22c55e"), Color("3b82f6"), Color("a855f7"),
 	Color("ec4899"), Color("14b8a6"), Color("eab308")]
 const SERVICES: Array[String] = ["police", "fire", "health", "education"]
-const SERVICE_NAMES: Dictionary = { "police": "Güvenlik", "fire": "İtfaiye", "health": "Sağlık", "education": "Eğitim", "park": "Park", "parking": "Otopark" }
+const SERVICE_NAMES: Dictionary = { "police": "Güvenlik", "fire": "İtfaiye", "health": "Sağlık", "education": "Eğitim", "park": "Park", "parking": "Otopark",
+	"garbage": "Çöp toplama", "death": "Cenaze hizmeti", "disaster": "Afet koordinasyonu" }
+## Ayda bina başına çöp (seviyeye göre) ve konut başına cenaze.
+const GARBAGE: Dictionary = { "r": [0.0, 1.0, 2.5, 5.0], "c": [0.0, 1.2, 3.0, 6.0], "i": [0.0, 2.0, 4.0, 7.0] }
+const DEATHS: Array[float] = [0.0, 0.35, 0.9, 2.0]
+const TRASH_BAD: float = 6.0
+const DEAD_BAD: float = 1.5
+## Semt politikaları: bölge binası başına aylık altın maliyeti ve etkileri (recompute/_grow/afetler).
+const POLICIES: Dictionary = {
+	"recycling": { "name": "Geri dönüşüm", "icon": "♻", "cost": 0.02, "tech": "", "desc": "Çöp üretimi −%40." },
+	"heavy_traffic_ban": { "name": "Ağır vasıta yasağı", "icon": "🚫", "cost": 0.01, "tech": "internal_combustion", "desc": "Konut değeri +%4, gürültü yok; sanayi üretimi −%15." },
+	"power_saving": { "name": "Enerji tasarrufu", "icon": "💡", "cost": 0.015, "tech": "", "desc": "Elektrik tüketimi −%20." },
+	"water_saving": { "name": "Su tasarrufu", "icon": "💧", "cost": 0.01, "tech": "", "desc": "Su tüketimi −%20." },
+	"free_transit": { "name": "Ücretsiz toplu taşıma", "icon": "🚋", "cost": 0.03, "tech": "", "desc": "Durak kapsamındaki binalarda toplu taşıma payı +%10." },
+	"high_rise_ban": { "name": "Yüksek yapı yasağı", "icon": "🏘", "cost": 0.0, "tech": "", "desc": "Binalar en fazla 2. seviye; konut değeri +%5 (silüet korunur)." },
+	"tourism": { "name": "Turizm teşviki", "icon": "📸", "cost": 0.02, "tech": "", "desc": "Ticaret geliri +%15." },
+	"green_industry": { "name": "Yeşil sanayi", "icon": "🌿", "cost": 0.02, "tech": "electronics", "desc": "Sanayi kirliliği −%50, üretim −%10; endüstriyel kaza riski yarıya iner." },
+	"smoke_detectors": { "name": "Duman dedektörü", "icon": "🔔", "cost": 0.01, "tech": "", "desc": "Yangın çıkma olasılığı −%50." },
+}
+const DISTRICT_COLORS: Array[Color] = [Color("f472b6"), Color("60a5fa"), Color("fbbf24"), Color("34d399"), Color("c084fc"),
+	Color("fb923c"), Color("22d3ee"), Color("a3e635")]
+const DISTRICT_NAMES: Array[String] = ["Merkez", "Çarşı", "Bahçelievler", "Liman", "Sanayi", "Yenimahalle", "Tepebaşı", "Kordon",
+	"Cumhuriyet", "Istasyon", "Bağlar", "Kavaklı"]
+const DISTRICT_MAX: int = 8
+const DISASTERS: Dictionary = {
+	"fire": { "name": "Yangın", "icon": "🔥" },
+	"earthquake": { "name": "Deprem", "icon": "🌋" },
+	"flood": { "name": "Sel", "icon": "🌊" },
+	"epidemic": { "name": "Salgın", "icon": "🦠" },
+	"accident": { "name": "Endüstriyel kaza", "icon": "☢" },
+}
+
+signal disaster(city_id: int, kind: String)
 
 ## plans[city_id] = { roads, zones, water, objs, occ, next, stats }
 var plans: Dictionary = {}
@@ -126,7 +158,8 @@ func _on_captured(city_id: int, _new_owner: int, _old_owner: int) -> void:
 
 func _new_plan() -> Dictionary:
 	return { "roads": {}, "zones": {}, "water": {}, "objs": {}, "occ": {}, "next": 1, "stats": {}, "abandon": {},
-		"lines": [], "traffic": {} }
+		"lines": [], "traffic": {}, "districts": [], "dmap": {}, "ruins": {}, "fires": {}, "flood": {}, "spill": {},
+		"epidemic": 0, "shock": 0, "dlog": [] }
 
 
 func generate(city_id: int) -> void:
@@ -163,7 +196,10 @@ func generate(city_id: int) -> void:
 			if spot.x >= 0:
 				_place(p, bid, spot, int(pdef(bid).get("size", 2)), true, "b")
 	# İlk altyapı
-	for bid: String in ["coal_plant", "water_tower", "water_tower", "police", "fire_station", "school", "park", "park"]:
+	var infra: Array = ["coal_plant", "water_tower", "water_tower", "police", "fire_station", "school", "park", "park", "landfill", "cemetery"]
+	for i: int in int(c["pop"] / 120000.0):
+		infra.append("landfill")
+	for bid: String in infra:
 		var spot: Vector2i = find_spot(city_id, bid)
 		if spot.x >= 0:
 			_place(p, bid, spot, int(pdef(bid).get("size", 1)), true, "b")
@@ -251,6 +287,8 @@ func _footprint_ok(p: Dictionary, pos: Vector2i, size: int, coast: bool) -> Stri
 			return "Su üzerine kurulamaz"
 		if p["roads"].has(t) or p["occ"].has(t):
 			return "Alan dolu"
+		if p.get("ruins", {}).has(t):
+			return "Enkaz var (buldozerle temizle)"
 		if _near_road(p, t):
 			road = true
 		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(2, 0), Vector2i(0, 2)]:
@@ -490,6 +528,8 @@ func bulldoze(city_id: int, tiles: Array[Vector2i]) -> int:
 	for t: Vector2i in tiles:
 		if p["roads"].erase(t):
 			n += 1
+		if p.get("ruins", {}).erase(t):
+			n += 1
 		var oid: int = int(p["occ"].get(t, 0))
 		if oid == 0:
 			continue
@@ -541,8 +581,12 @@ func recompute(city_id: int) -> void:
 		var ctr: Vector2 = Vector2(o["pos"]) + Vector2(o["size"], o["size"]) * 0.5
 		if o["kind"] == "z":
 			var lvl: int = int(o["level"])
-			s["power_use"] += POWER_USE[lvl]
-			s["water_use"] += WATER_USE[lvl]
+			var pols: Array = policies_at(p, o["pos"])
+			o["pols"] = pols
+			s["power_use"] += POWER_USE[lvl] * (0.8 if pols.has("power_saving") else 1.0)
+			s["water_use"] += WATER_USE[lvl] * (0.8 if pols.has("water_saving") else 1.0)
+			for pol_id: String in pols:
+				s["policy_cost"] = float(s.get("policy_cost", 0.0)) + float(POLICIES[pol_id]["cost"])
 			match String(o["id"]):
 				"r":
 					s["housing"] += HOUSING[lvl]
@@ -553,7 +597,7 @@ func recompute(city_id: int) -> void:
 				"i":
 					s["jobs_i"] += JOBS["i"][lvl]
 					s["n_i"] += 1
-					polluters.append([ctr, 4.0, IND_POLLUTION[lvl]])
+					polluters.append([ctr, 4.0, IND_POLLUTION[lvl] * (0.5 if pols.has("green_industry") else 1.0)])
 			continue
 		if not o["done"]:
 			continue
@@ -571,9 +615,24 @@ func recompute(city_id: int) -> void:
 		s["jobs_b"] += float(d.get("jobs", 0.0))
 		s["upkeep"] += float(d.get("upkeep", 0.0))
 		if d.has("service"):
-			providers.append([ctr, float(d.get("radius", 8.0)), String(d["service"])])
+			var full: bool = (d.has("garbage_cap") and float(o.get("fill", 0.0)) >= float(d["garbage_cap"])) \
+				or (d.has("death_cap") and float(o.get("fill", 0.0)) >= float(d["death_cap"]))
+			if full:
+				s["full_sites"] = int(s.get("full_sites", 0)) + 1
+			else:
+				providers.append([ctr, float(d.get("radius", 8.0)), String(d["service"])])
+				s["garbage_cap"] = float(s.get("garbage_cap", 0.0)) + float(d.get("garbage_rate", 0.0))
+				s["death_cap"] = float(s.get("death_cap", 0.0)) + float(d.get("death_rate", 0.0))
+			if d.has("garbage_cap") or d.has("death_cap"):
+				var key: String = "lf" if d.has("garbage_cap") else "cm"
+				s[key + "_fill"] = float(s.get(key + "_fill", 0.0)) + float(o.get("fill", 0.0))
+				s[key + "_cap"] = float(s.get(key + "_cap", 0.0)) + float(d.get("garbage_cap", d.get("death_cap", 0.0)))
 		if float(d.get("pollution", 0.0)) > 0.0:
 			polluters.append([ctr, float(d.get("radius", 5.0)), float(d["pollution"])])
+	for st: Vector2i in p.get("spill", {}):
+		polluters.append([Vector2(st) + Vector2(0.5, 0.5), 6.0, 0.7])
+	s["upkeep"] += float(s.get("policy_cost", 0.0))
+	s["industry"] += float(p.get("recycled", 0.0)) * 0.012
 	if p["objs"].has(1) and p["objs"][1]["id"] == "townhall":
 		s["power_sup"] += 4.0   # belediyenin küçük jeneratörü
 		s["water_sup"] += 4.0
@@ -604,7 +663,12 @@ func recompute(city_id: int) -> void:
 			var sc: Vector2 = Vector2(so["pos"]) + Vector2(so["size"], so["size"]) * 0.5
 			stops.append([sc, float(pdef(String(so["id"])).get("radius", 5.0)), float(LINE_KINDS[kind]["share"]), kind])
 	# Arazi değeri ve kapsama (bölge binaları için)
-	var cov_count: Dictionary = { "police": 0, "fire": 0, "health": 0, "education": 0, "park": 0 }
+	var cov_count: Dictionary = { "police": 0, "fire": 0, "health": 0, "education": 0, "park": 0, "death": 0, "disaster": 0 }
+	var g_cov: int = 0
+	var g_prod: float = 0.0
+	var d_prod: float = 0.0
+	var trash_bad: int = 0
+	var dead_bad: int = 0
 	var lv_sum: float = 0.0
 	var pol_sum: float = 0.0
 	var res_pop_w: float = 0.0
@@ -634,6 +698,9 @@ func recompute(city_id: int) -> void:
 				on_rail = on_rail or st[3] == "rail"
 		if nlines > 1:
 			tshare = minf(0.75, tshare + 0.05 * (nlines - 1))
+		var zp: Array = o.get("pols", [])
+		if tshare > 0.0 and zp.has("free_transit"):
+			tshare = minf(0.8, tshare + 0.1)
 		o["ts"] = tshare
 		o["rail"] = on_rail
 		var noise: bool = false
@@ -641,6 +708,8 @@ func recompute(city_id: int) -> void:
 			for dy: int in range(-2, 3):
 				if int(p["roads"].get(Vector2i(o["pos"]) + Vector2i(dx, dy), 0)) == 3:
 					noise = true
+		if zp.has("heavy_traffic_ban"):
+			noise = false
 		o["noise"] = noise
 		o["park"] = cov.has("parking")
 		if o["id"] == "c" and cov.has("parking"):
@@ -664,6 +733,24 @@ func recompute(city_id: int) -> void:
 		if o["id"] != "r" and s["hw_link"]:
 			lv += 0.04
 		lv -= 0.25 * clampf(float(o.get("cong", 0.0)) - 0.8, 0.0, 1.0)
+		# Çöp ve cenaze
+		var lvl_z: int = int(o["level"])
+		g_prod += float(GARBAGE[o["id"]][lvl_z]) * (0.6 if zp.has("recycling") else 1.0)
+		if cov.has("garbage"):
+			g_cov += 1
+		if float(o.get("trash", 0.0)) >= TRASH_BAD:
+			lv -= 0.12
+			pol = minf(1.0, pol + 0.1)
+			trash_bad += 1
+		if o["id"] == "r":
+			d_prod += DEATHS[lvl_z]
+			if float(o.get("dead", 0.0)) >= DEAD_BAD:
+				lv -= 0.18
+				dead_bad += 1
+			if zp.has("heavy_traffic_ban"):
+				lv += 0.04
+			if zp.has("high_rise_ban"):
+				lv += 0.05
 		lv *= 0.7 + 0.3 * minf(power_ok, water_ok)
 		lv = clampf(lv, 0.0, 1.0)
 		o["lv"] = lv
@@ -685,6 +772,14 @@ func recompute(city_id: int) -> void:
 	s["pollution"] = pol_sum / maxf(1.0, s["n_r"])
 	s["parking"] = float(n_c_park) / maxf(1.0, s["n_c"])
 	s["happiness"] = happy_sum / maxf(1.0, res_pop_w)
+	s["garbage_prod"] = g_prod
+	s["death_prod"] = d_prod
+	s["garbage_cov"] = float(g_cov) / maxf(1.0, n_z)
+	s["coverage"]["garbage"] = s["garbage_cov"]
+	s["trash_bad"] = trash_bad
+	s["dead_bad"] = dead_bad
+	if int(p.get("epidemic", 0)) > 0:
+		s["happiness"] = maxf(0.0, s["happiness"] - 0.15)
 	# Havalimanı: mutluluğa ve nüfusa bağlı turizm/iş seyahati geliri
 	var airports: int = 0
 	for oid: int in p["objs"]:
@@ -708,10 +803,11 @@ func recompute(city_id: int) -> void:
 		if o["kind"] != "z":
 			continue
 		var lvl: int = int(o["level"])
+		var op: Array = o.get("pols", [])
 		if o["id"] == "c":
-			s["gold"] += COM_GOLD[lvl] * (0.7 + 0.6 * float(o["lv"])) * util * trade
+			s["gold"] += COM_GOLD[lvl] * (0.7 + 0.6 * float(o["lv"])) * util * trade * (1.15 if op.has("tourism") else 1.0)
 		elif o["id"] == "i":
-			s["industry"] += IND_OUT[lvl] * util * trade
+			s["industry"] += IND_OUT[lvl] * util * trade * (0.85 if op.has("heavy_traffic_ban") else 1.0) * (0.9 if op.has("green_industry") else 1.0)
 	# Talep (−1..1)
 	var pop: float = c["pop"]
 	s["demand_r"] = clampf((pop / maxf(1.0, s["housing"]) - 0.8) * 2.5 + (jobs - workers) / maxf(1.0, workers) * 0.6, -1.0, 1.0)
@@ -725,6 +821,11 @@ func recompute(city_id: int) -> void:
 		stab -= (1.0 - power_ok) * 8.0
 	if water_ok < 0.9:
 		stab -= (1.0 - water_ok) * 8.0
+	stab -= clampf(float(trash_bad + dead_bad) / maxf(1.0, n_z) * 10.0, 0.0, 4.0)
+	if int(p.get("epidemic", 0)) > 0:
+		stab -= 3.0
+	if int(p.get("shock", 0)) > 0:
+		stab -= 3.0
 	s["stability"] = stab
 	p["stats"] = s
 
@@ -776,11 +877,13 @@ func _grow(city_id: int) -> void:
 		recompute(city_id)
 	var s: Dictionary = p["stats"]
 	var era: int = TechManager.get_era_index()
-	var changed: bool = false
+	var changed: bool = _services_month(city_id, p, s)
+	changed = _disasters(city_id, p, s) or changed
 	# Yeni binalar
 	var empty: Dictionary = { "r": [], "c": [], "i": [] }
+	var ruins: Dictionary = p.get("ruins", {})
 	for t: Vector2i in p["zones"]:
-		if not p["occ"].has(t) and _near_road(p, t):
+		if not p["occ"].has(t) and not ruins.has(t) and _near_road(p, t):
 			empty[p["zones"][t]].append(t)
 	for kind: String in empty:
 		var dmd: float = s["demand_" + kind]
@@ -799,6 +902,8 @@ func _grow(city_id: int) -> void:
 			break
 		var o: Dictionary = p["objs"][oid]
 		if o["kind"] != "z" or int(o["level"]) >= max_level:
+			continue
+		if int(o["level"]) >= 2 and (o.get("pols", []) as Array).has("high_rise_ban"):
 			continue
 		var lvl: int = int(o["level"])
 		var need: float = 0.45 if lvl == 1 else 0.7
@@ -1235,3 +1340,402 @@ func _water_route(p: Dictionary, a: Dictionary, b: Dictionary) -> Array[Vector2i
 		if i % 2 == 0 or i == path.size() - 1:
 			out2.append(path[i])
 	return out2
+
+
+# --- Semtler ve politikalar ----------------------------------------------------------------
+
+func districts(city_id: int) -> Array:
+	var p: Dictionary = plans.get(city_id, {})
+	if not p.has("districts"):
+		p["districts"] = []
+		p["dmap"] = {}
+	return p.get("districts", [])
+
+
+func policies_at(p: Dictionary, t: Vector2i) -> Array:
+	var idx: int = int(p.get("dmap", {}).get(t, -1))
+	if idx < 0 or idx >= p.get("districts", []).size():
+		return []
+	return p["districts"][idx]["policies"]
+
+
+func district_at(city_id: int, t: Vector2i) -> int:
+	return int(plans.get(city_id, {}).get("dmap", {}).get(t, -1))
+
+
+func add_district(city_id: int) -> int:
+	var ds: Array = districts(city_id)
+	if ds.size() >= DISTRICT_MAX:
+		return -1
+	var used: Array = ds.map(func(d: Dictionary) -> String: return String(d["name"]))
+	var nm: String = ""
+	for n: String in DISTRICT_NAMES:
+		if not used.has(n):
+			nm = n
+			break
+	if nm == "":
+		nm = "Semt %d" % (ds.size() + 1)
+	var used_c: Array = ds.map(func(d: Dictionary) -> int: return int(d["color"]))
+	var ci: int = 0
+	while used_c.has(ci) and ci < DISTRICT_COLORS.size() - 1:
+		ci += 1
+	ds.append({ "name": nm, "color": ci, "policies": [] })
+	return ds.size() - 1
+
+
+func remove_district(city_id: int, idx: int) -> void:
+	var p: Dictionary = plans.get(city_id, {})
+	var ds: Array = districts(city_id)
+	if idx < 0 or idx >= ds.size():
+		return
+	ds.remove_at(idx)
+	var dm: Dictionary = p["dmap"]
+	for t: Vector2i in dm.keys():
+		var v: int = int(dm[t])
+		if v == idx:
+			dm.erase(t)
+		elif v > idx:
+			dm[t] = v - 1
+	_changed(city_id)
+
+
+func rename_district(city_id: int, idx: int, nm: String) -> void:
+	var ds: Array = districts(city_id)
+	if idx >= 0 and idx < ds.size() and nm.strip_edges() != "":
+		ds[idx]["name"] = nm.strip_edges().left(24)
+
+
+func paint_district(city_id: int, tiles: Array[Vector2i], idx: int) -> int:
+	var p: Dictionary = plans.get(city_id, {})
+	if p.is_empty():
+		return 0
+	districts(city_id)
+	var dm: Dictionary = p["dmap"]
+	var n: int = 0
+	for t: Vector2i in tiles:
+		if not in_grid(t) or p["water"].has(t):
+			continue
+		if idx < 0:
+			if dm.erase(t):
+				n += 1
+		elif int(dm.get(t, -1)) != idx:
+			dm[t] = idx
+			n += 1
+	if n > 0:
+		_changed(city_id)
+	return n
+
+
+func policy_unlocked(city_id: int, pol: String) -> bool:
+	var tech: String = String(POLICIES[pol]["tech"])
+	return tech == "" or TechManager.has(owner_of(city_id), tech)
+
+
+func set_policy(city_id: int, idx: int, pol: String, on: bool) -> String:
+	var ds: Array = districts(city_id)
+	if idx < 0 or idx >= ds.size() or not POLICIES.has(pol):
+		return "Geçersiz semt"
+	if on and not policy_unlocked(city_id, pol):
+		return "Teknoloji gerekli"
+	var pl: Array = ds[idx]["policies"]
+	if on and not pl.has(pol):
+		pl.append(pol)
+	elif not on:
+		pl.erase(pol)
+	_changed(city_id)
+	return ""
+
+
+## Semt özeti: kare, bölge binası, nüfus payı, ortalama arazi değeri, politika maliyeti.
+func district_info(city_id: int, idx: int) -> Dictionary:
+	var p: Dictionary = plans.get(city_id, {})
+	var out: Dictionary = { "tiles": 0, "buildings": 0, "housing": 0.0, "lv": 0.0, "cost": 0.0, "trash": 0 }
+	if p.is_empty():
+		return out
+	for t: Vector2i in p.get("dmap", {}):
+		if int(p["dmap"][t]) == idx:
+			out["tiles"] += 1
+	var lv: float = 0.0
+	for oid: int in p["objs"]:
+		var o: Dictionary = p["objs"][oid]
+		if o["kind"] != "z" or int(p.get("dmap", {}).get(o["pos"], -1)) != idx:
+			continue
+		out["buildings"] += 1
+		lv += float(o.get("lv", 0.0))
+		if o["id"] == "r":
+			out["housing"] += HOUSING[int(o["level"])]
+		if float(o.get("trash", 0.0)) >= TRASH_BAD:
+			out["trash"] += 1
+		for pol: String in o.get("pols", []):
+			out["cost"] += float(POLICIES[pol]["cost"])
+	out["lv"] = lv / maxf(1.0, out["buildings"])
+	return out
+
+
+## Semtin ekrandaki etiket konumu (karelerin ağırlık merkezi).
+func district_centers(city_id: int) -> Dictionary:
+	var p: Dictionary = plans.get(city_id, {})
+	var sums: Dictionary = {}
+	for t: Vector2i in p.get("dmap", {}):
+		var i: int = int(p["dmap"][t])
+		if not sums.has(i):
+			sums[i] = [Vector2.ZERO, 0]
+		sums[i][0] += Vector2(t) + Vector2(0.5, 0.5)
+		sums[i][1] += 1
+	var out: Dictionary = {}
+	for i: int in sums:
+		out[i] = sums[i][0] / float(sums[i][1])
+	return out
+
+
+# --- Çöp ve cenaze hizmetleri ----------------------------------------------------------------
+
+## Aylık toplama: kapsanan binaların çöpü/cenazesi kapasite oranında toplanır, kalan birikir.
+## Depolama alanları ve mezarlıklar dolar; geri dönüşüm sanayi üretir.
+func _services_month(city_id: int, p: Dictionary, s: Dictionary) -> bool:
+	var mine: bool = is_mine(city_id)
+	var sites_g: Array = []   # [o, rate, cap(0 = dolmaz), recycle]
+	var sites_d: Array = []
+	var cap_g: float = 0.0
+	var cap_d: float = 0.0
+	for oid: int in p["objs"]:
+		var o: Dictionary = p["objs"][oid]
+		if o["kind"] != "b" or not o["done"]:
+			continue
+		var d: Dictionary = pdef(String(o["id"]))
+		if d.has("garbage_rate"):
+			var gc: float = float(d.get("garbage_cap", 0.0))
+			if gc <= 0.0 or float(o.get("fill", 0.0)) < gc:
+				sites_g.append([o, float(d["garbage_rate"]), gc, d.get("recycle", false)])
+				cap_g += float(d["garbage_rate"])
+		if d.has("death_rate"):
+			var dc: float = float(d.get("death_cap", 0.0))
+			if dc <= 0.0 or float(o.get("fill", 0.0)) < dc:
+				sites_d.append([o, float(d["death_rate"]), dc, false])
+				cap_d += float(d["death_rate"])
+	var req_g: float = 0.0
+	var req_d: float = 0.0
+	var covered: Array = []
+	for oid: int in p["objs"]:
+		var o: Dictionary = p["objs"][oid]
+		if o["kind"] != "z":
+			continue
+		var lvl: int = int(o["level"])
+		var cov: Array = o.get("cov", [])
+		var gp: float = float(GARBAGE[o["id"]][lvl]) * (0.6 if (o.get("pols", []) as Array).has("recycling") else 1.0)
+		var dp: float = DEATHS[lvl] if o["id"] == "r" else 0.0
+		o["_gp"] = gp + float(o.get("trash", 0.0))
+		o["_dp"] = dp + float(o.get("dead", 0.0))
+		if cov.has("garbage") and cap_g > 0.0:
+			req_g += o["_gp"]
+		else:
+			o["trash"] = minf(20.0, float(o.get("trash", 0.0)) + gp * 0.6)   # sokakta birikir, bir kısmı kendiliğinden dağılır
+		if dp > 0.0:
+			if cov.has("death") and cap_d > 0.0:
+				req_d += o["_dp"]
+			else:
+				o["dead"] = minf(10.0, float(o.get("dead", 0.0)) + dp)
+		covered.append(o)
+	var rg: float = clampf(cap_g / maxf(0.01, req_g), 0.0, 1.0)
+	var rd: float = clampf(cap_d / maxf(0.01, req_d), 0.0, 1.0)
+	for o: Dictionary in covered:
+		var cov: Array = o.get("cov", [])
+		if cov.has("garbage") and cap_g > 0.0:
+			o["trash"] = minf(20.0, float(o["_gp"]) * (1.0 - rg))
+		if cov.has("death") and cap_d > 0.0 and o["id"] == "r":
+			o["dead"] = minf(10.0, float(o["_dp"]) * (1.0 - rd))
+		o.erase("_gp")
+		o.erase("_dp")
+	var used_g: float = minf(cap_g, req_g)
+	var used_d: float = minf(cap_d, req_d)
+	var recycled: float = 0.0
+	var filled: Array = []
+	for st: Array in sites_g:
+		var share: float = used_g * st[1] / maxf(0.01, cap_g)
+		if st[3]:
+			recycled += share
+		if float(st[2]) > 0.0:
+			var before: float = float(st[0].get("fill", 0.0))
+			st[0]["fill"] = minf(float(st[2]), before + share)
+			if before < float(st[2]) and float(st[0]["fill"]) >= float(st[2]):
+				filled.append(st[0])
+	for st: Array in sites_d:
+		if float(st[2]) > 0.0:
+			var before2: float = float(st[0].get("fill", 0.0))
+			st[0]["fill"] = minf(float(st[2]), before2 + used_d * st[1] / maxf(0.01, cap_d))
+			if before2 < float(st[2]) and float(st[0]["fill"]) >= float(st[2]):
+				filled.append(st[0])
+	p["recycled"] = recycled
+	if mine:
+		var cname: String = EconomyManager.cities[city_id]["name"]
+		for o: Dictionary in filled:
+			GameManager.notify("%s: %s doldu! Yenisini kur ya da yakma tesisine / krematoryuma geç." % [cname,
+				GameManager.buildings[o["id"]]["name"]], "warn")
+	return true
+
+
+func landfill_fill(o: Dictionary) -> float:
+	var d: Dictionary = pdef(String(o["id"]))
+	var cap: float = float(d.get("garbage_cap", d.get("death_cap", 0.0)))
+	return float(o.get("fill", 0.0)) / cap if cap > 0.0 else 0.0
+
+
+# --- Afetler ----------------------------------------------------------------------------------
+
+func _zone_objs(p: Dictionary, kind: String = "") -> Array:
+	var out: Array = []
+	for oid: int in p["objs"]:
+		var o: Dictionary = p["objs"][oid]
+		if o["kind"] == "z" and (kind == "" or o["id"] == kind):
+			out.append(oid)
+	return out
+
+
+## Bina yıkılır, yerinde birkaç ay enkaz kalır (bölgeleme korunur; enkaz kalkınca yeniden yapılaşır).
+func _ruin(p: Dictionary, oid: int, months: int) -> void:
+	var o: Dictionary = p["objs"].get(oid, {})
+	if o.is_empty():
+		return
+	for t: Vector2i in footprint(o["pos"], int(o["size"])):
+		p["ruins"][t] = months
+	_remove_obj(p, oid)
+
+
+func _shielded(o: Dictionary) -> bool:
+	return (o.get("cov", []) as Array).has("disaster")
+
+
+## Aylık afet zarı. Hizmet kapsaması, semt politikaları ve afet merkezi riski ve hasarı belirler.
+func _disasters(city_id: int, p: Dictionary, s: Dictionary) -> bool:
+	for k: String in ["ruins", "fires", "flood", "spill"]:
+		if not p.has(k):
+			p[k] = {}
+		var dct: Dictionary = p[k]
+		for t: Vector2i in dct.keys():
+			dct[t] = int(dct[t]) - 1
+			if int(dct[t]) <= 0:
+				dct.erase(t)
+	var changed: bool = false
+	var c: Dictionary = EconomyManager.cities[city_id]
+	if int(p.get("epidemic", 0)) > 0:
+		p["epidemic"] = int(p["epidemic"]) - 1
+		c["pop"] = c["pop"] * 0.99
+		changed = true
+	if int(p.get("shock", 0)) > 0:
+		p["shock"] = int(p["shock"]) - 1
+	var zs: Array = _zone_objs(p)
+	if zs.size() < 6:
+		return changed
+	var cov: Dictionary = s.get("coverage", {})
+	var m: int = GameManager.get_month() + 1
+	# Yangın
+	var fire_risk: float = 0.015 + 0.06 * (1.0 - float(cov.get("fire", 0.0)))
+	if _rng.randf() < fire_risk:
+		var oid: int = zs[_rng.randi() % zs.size()]
+		var o: Dictionary = p["objs"][oid]
+		var pols: Array = o.get("pols", [])
+		if not (pols.has("smoke_detectors") and _rng.randf() < 0.5):
+			var burned: Array = [oid]
+			var covered: bool = (o.get("cov", []) as Array).has("fire")
+			var spread: int = 0 if covered else (2 if _shielded(o) else 5)
+			if not covered or _rng.randf() < 0.5:
+				for oid2: int in zs:
+					if spread <= 0:
+						break
+					if oid2 == oid or not p["objs"].has(oid2):
+						continue
+					if Vector2(p["objs"][oid2]["pos"]).distance_to(Vector2(o["pos"])) <= 1.6:
+						burned.append(oid2)
+						spread -= 1
+				for b: int in burned:
+					var bt: Vector2i = p["objs"][b]["pos"]
+					p["fires"][bt] = 1
+					_ruin(p, b, 3)
+				_report(city_id, p, "fire", o["pos"], "%d bina yandı%s" % [burned.size(), "" if covered else " — itfaiye kapsaması yok!"])
+			else:
+				p["fires"][o["pos"]] = 1
+				_report(city_id, p, "fire", o["pos"], "itfaiye yangını büyümeden söndürdü")
+			changed = true
+	# Deprem (nadir)
+	if _rng.randf() < 0.0025:
+		var n: int = 0
+		for oid: int in zs:
+			var o: Dictionary = p["objs"].get(oid, {})
+			if o.is_empty():
+				continue
+			var ch: float = 0.18 * (0.5 if _shielded(o) else 1.0)
+			if _rng.randf() < ch:
+				n += 1
+				if int(o["level"]) > 1:
+					o["level"] = int(o["level"]) - 1
+				else:
+					_ruin(p, oid, 4)
+		c["pop"] = c["pop"] * 0.996
+		p["shock"] = 3
+		_report(city_id, p, "earthquake", Vector2i(N / 2, N / 2), "%d bina hasar gördü" % n)
+		changed = true
+	# Sel (kıyı şehirleri, ilkbaharda iki kat)
+	if not p["water"].is_empty() and _rng.randf() < 0.004 * (2.0 if m >= 3 and m <= 5 else 1.0):
+		var n2: int = 0
+		var center: Vector2i = Vector2i(-1, -1)
+		for oid: int in zs:
+			var o: Dictionary = p["objs"].get(oid, {})
+			if o.is_empty():
+				continue
+			var near: bool = false
+			for dx: int in range(-2, 3):
+				for dy: int in range(-2, 3):
+					if p["water"].has(Vector2i(o["pos"]) + Vector2i(dx, dy)):
+						near = true
+			if not near:
+				continue
+			for dx2: int in range(-1, 2):
+				for dy2: int in range(-1, 2):
+					var ft: Vector2i = Vector2i(o["pos"]) + Vector2i(dx2, dy2)
+					if in_grid(ft) and not p["water"].has(ft):
+						p["flood"][ft] = 2
+			if _rng.randf() < (0.25 if _shielded(o) else 0.5):
+				n2 += 1
+				center = o["pos"]
+				if int(o["level"]) > 1:
+					o["level"] = int(o["level"]) - 1
+				else:
+					_ruin(p, oid, 2)
+		if not p["flood"].is_empty():
+			if center == Vector2i(-1, -1):
+				center = p["flood"].keys()[0]
+			_report(city_id, p, "flood", center, "%d kıyı binası su altında kaldı" % n2)
+			changed = true
+	# Salgın: sağlık kapsaması düşük, kaldırılmayan cenaze ve çöp riski artırır.
+	if int(p.get("epidemic", 0)) == 0:
+		var ep: float = 0.002 + 0.008 * (1.0 - float(cov.get("health", 0.0))) \
+			+ 0.04 * float(int(s.get("dead_bad", 0)) + int(s.get("trash_bad", 0)) * 0.5) / maxf(1.0, zs.size())
+		if _rng.randf() < ep:
+			p["epidemic"] = 2 if float(cov.get("disaster", 0.0)) >= 0.5 or float(cov.get("health", 0.0)) >= 0.7 else 4
+			_report(city_id, p, "epidemic", Vector2i(N / 2, N / 2), "%d ay sürecek; nüfus ve mutluluk düşüyor" % int(p["epidemic"]))
+			changed = true
+	# Endüstriyel kaza
+	var inds: Array = _zone_objs(p, "i")
+	if not inds.is_empty():
+		var oid3: int = inds[_rng.randi() % inds.size()]
+		var o3: Dictionary = p["objs"][oid3]
+		var risk: float = 0.004 * float(o3["level"]) * (0.5 if (o3.get("pols", []) as Array).has("green_industry") else 1.0)
+		if _rng.randf() < risk:
+			var at: Vector2i = o3["pos"]
+			p["spill"][at] = 2 if _shielded(o3) else 4
+			p["fires"][at] = 1
+			_ruin(p, oid3, 3)
+			_report(city_id, p, "accident", at, "kimyasal sızıntı çevreyi kirletiyor")
+			changed = true
+	return changed
+
+
+func _report(city_id: int, p: Dictionary, kind: String, at: Vector2i, detail: String) -> void:
+	var dl: Array = p.get("dlog", [])
+	dl.append({ "kind": kind, "date": GameManager.get_date_string(), "text": detail, "at": at })
+	p["dlog"] = dl.slice(maxi(0, dl.size() - 6))
+	p["last_disaster"] = { "kind": kind, "at": at, "t": GameManager.total_months() }
+	disaster.emit(city_id, kind)
+	if is_mine(city_id):
+		var dd: Dictionary = DISASTERS[kind]
+		GameManager.notify("%s %s — %s: %s" % [dd["icon"], dd["name"], EconomyManager.cities[city_id]["name"], detail], "bad")

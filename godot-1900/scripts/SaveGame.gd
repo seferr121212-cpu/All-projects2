@@ -13,7 +13,8 @@ const STATE: Dictionary = {
 	"TechManager": ["researched", "queue"],
 	"EventManager": ["active", "_fired"],
 	"DiplomacyManager": ["factions", "wars", "alliances", "routes", "relations"],
-	"MilitaryManager": ["armies", "mobilization", "exhaustion", "_next_id"],
+	"MilitaryManager": ["armies", "mobilization", "exhaustion", "_next_id", "templates"],
+	"GeneralManager": ["generals", "_next_id"],
 	"BorderManager": ["forts", "builds", "fronts", "tension"],
 	"NavalManager": ["fleets", "blockaded", "supremacy", "raid_loss"],
 	"AirManager": ["wings", "superiority", "cas_power", "_next_id"],
@@ -107,4 +108,5 @@ static func apply(tree: SceneTree, d: Dictionary) -> void:
 				(cur as Array).assign(st[prop])   # tipli diziler (Array[String] vb.)
 			else:
 				node.set(prop, st[prop])
+	SupplyManager.refresh()
 	EconomyManager.invalidate()

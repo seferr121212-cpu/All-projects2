@@ -424,6 +424,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_toggle_panel("stats")
 		KEY_H:
 			_toggle_panel("air")
+		KEY_Y:
+			SupplyManager.show_map = not SupplyManager.show_map
+			SupplyManager.changed.emit()
 		KEY_L:
 			_toggle_panel("log")
 		KEY_F1:
@@ -596,8 +599,9 @@ func _rebuild_city_panel() -> void:
 		var total: int = EconomyManager.build_months(owner_id, q["building"])
 		UIKit.bar_row(bc, GameManager.buildings[q["building"]]["name"], 1.0 - float(q["remaining"]) / maxf(1.0, total), Color("60a5fa"), "%d ay kaldı" % q["remaining"])
 	for q: Dictionary in c["train_queue"]:
-		var tot: int = MilitaryManager.train_months(owner_id, q["unit"])
-		UIKit.bar_row(bc, GameManager.units[q["unit"]]["name"], 1.0 - float(q["remaining"]) / maxf(1.0, tot), Color("f87171"), "eğitim %d ay" % q["remaining"])
+		var tot: int = int(q.get("total", MilitaryManager.train_months(owner_id, q["unit"])))
+		var qn: String = "🎖 %s" % q["name"] if q.has("name") else String(GameManager.units[q["unit"]]["name"])
+		UIKit.bar_row(bc, qn, 1.0 - float(q["remaining"]) / maxf(1.0, tot), Color("f87171"), "eğitim %d ay" % q["remaining"])
 	for q: Dictionary in c.get("ship_queue", []):
 		UIKit.bar_row(bc, GameManager.ships[q["ship"]]["name"], 1.0 - float(q["remaining"]) / maxf(1.0, q.get("total", 1)), Color("38bdf8"), "tersane %d ay" % q["remaining"])
 
@@ -673,6 +677,35 @@ func _army_tab(id: int, c: Dictionary, owner_id: int) -> void:
 			"1 birliği sivil hayata döndür: işgücünün %%70'i geri gelir, bakım düşer.")
 		UIKit.button(h, "Tümü", func() -> String: return MilitaryManager.demobilize(id, uid, 9999), "Bu türün tamamını terhis et")
 	UIKit.hint(gc, "Sağ tık: garnizonu hedef şehre gönder (Shift = yarısı). Düşman kıyısına çıkarma için filoyu Çıkarma Desteği görevine al.")
+	# Lojistik merkezi (ikmal)
+	var lv: int = SupplyManager.depot_level(id)
+	var dh: HBoxContainer = HBoxContainer.new()
+	dh.add_theme_constant_override("separation", 6)
+	_content.add_child(dh)
+	UIKit.icon(dh, "b_depot", 30)
+	var dl: Label = UIKit.label(dh, "Lojistik Merkezi %s" % UIKit.pips(lv, SupplyManager.DEPOT_MAX), 13)
+	dl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dl.tooltip_text = "Şehir bir ikmal merkezidir; her seviye ikmal gücünü +%40 artırır. İkmal menzili teknolojilerle büyür."
+	if int(c.get("depot_build", 0)) > 0:
+		UIKit.chip(dh, "🏗 %d ay" % int(c["depot_build"]), UIKit.WARN)
+	elif lv < SupplyManager.DEPOT_MAX:
+		var dc: Dictionary = SupplyManager.depot_cost(id)
+		var db: Button = UIKit.button(dh, "Kur %d🏭 %d💰" % [roundi(dc["industry"]), roundi(dc["gold"])], func() -> String:
+			return SupplyManager.build_depot(id), "Lojistik Merkezi seviye %d" % (lv + 1))
+		db.disabled = SupplyManager.can_build_depot(id) != ""
+	# Tümen şablonları
+	UIKit.label(_content, "TÜMEN EĞİT", 12, UIKit.DIM)
+	var tg: GridContainer = UIKit.grid(_content, 2)
+	var ts: Array = MilitaryManager.templates_of(owner_id)
+	for ti: int in ts.size():
+		var t: Dictionary = ts[ti]
+		var tc: Dictionary = MilitaryManager.template_cost(owner_id, t["units"])
+		var bonus: String = MilitaryManager.combined_text(t["units"])
+		UIKit.tile(tg, "u_division", String(t["name"]), "%s • %d👤 %d🏭 %d💰 • %d ay" % [MilitaryManager.garrison_text(t["units"]),
+				roundi(tc["manpower"]), roundi(tc["industry"]), roundi(tc["gold"]), int(tc["months"])],
+			"%s\n%s\nTüm tümen tek seferde eğitilir. Şablonları Ordu panelinin Tümenler sekmesinde düzenle." % [t["name"], ("Birleşik silah: " + bonus) if bonus != "" else "Birleşik silah bonusu yok"],
+			func() -> String: return MilitaryManager.can_train_template(id, ti),
+			func() -> String: return MilitaryManager.train_template(id, ti), _tiles)
 	UIKit.label(_content, "ASKER EĞİT", 12, UIKit.DIM)
 	var g: GridContainer = UIKit.grid(_content, 2)
 	for uid: String in GameManager.units:

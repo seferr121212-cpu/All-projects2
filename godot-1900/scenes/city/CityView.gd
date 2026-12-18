@@ -14,6 +14,8 @@ const CATEGORIES: Array = [
 	["Hizmetler", ["b:police", "b:fire_station", "b:school", "b:hospital", "b:park", "b:university", "b:barracks"]],
 	["Ulaşım", ["b:tram_stop", "b:transit_depot", "b:metro_station", "b:train_station", "b:ferry_pier", "b:airport", "b:parking_lot", "b:parking_garage"]],
 	["Hatlar", ["line:tram", "line:metro", "line:rail", "line:ferry"]],
+	["Çöp & Afet", ["b:landfill", "b:incinerator", "b:recycling", "b:cemetery", "b:crematorium", "b:disaster_center"]],
+	["Semtler", ["district", "undistrict"]],
 	["Altyapı", ["b:coal_plant", "b:water_tower", "b:power_plant", "b:solar_farm", "b:harbor"]],
 	["Üretim", ["b:farm", "b:factory", "b:mega_factory", "b:arms_factory", "b:market", "b:bank", "b:finance_center", "b:research_lab", "b:data_center"]],
 ]
@@ -29,11 +31,14 @@ const TOOLS: Dictionary = {
 	"line:metro": ["Metro hattı", "Metro istasyonlarını sırayla tıkla; yer altından gider, yollara yük bindirmez.", "p_metro_station"],
 	"line:ferry": ["Vapur hattı", "İskeleleri sırayla tıkla; vapurlar deniz üzerinden gider (kıyı şehri).", "p_ferry_pier"],
 	"line:rail": ["Banliyö hattı", "Garları sırayla tıkla; geniş kapsama ve sanayiye yük taşımacılığı.", "p_train_station"],
+	"district": ["Semt boya", "Sürükleyerek seçili semte kare ekle. Semtlere ayrı politika uygulanır (sağdaki semt listesi).", ""],
+	"undistrict": ["Semtten çıkar", "Sürükleyerek kareleri semtlerden çıkar.", ""],
 	"bulldoze": ["Buldozer", "Yol, bina ve bölge binalarını yıkar (ana binalar ekonomiden de düşer).", ""],
 }
 const OVERLAYS: Array = [["", "Normal"], ["lv", "Arazi değeri"], ["pollution", "Kirlilik"], ["police", "Güvenlik"],
 	["fire", "İtfaiye"], ["health", "Sağlık"], ["education", "Eğitim"], ["park", "Park"],
-	["traffic", "Trafik"], ["transit", "Toplu taşıma"], ["parking", "Otopark"], ["noise", "Gürültü"]]
+	["traffic", "Trafik"], ["transit", "Toplu taşıma"], ["parking", "Otopark"], ["noise", "Gürültü"],
+	["garbage", "Çöp"], ["death", "Cenaze"], ["disaster", "Afet"], ["district", "Semtler"]]
 
 var city_id: int = -1
 var hud: Node
@@ -77,6 +82,7 @@ var _cv: CanvasItem                 # şu an çizilen katman
 var _trees: Node2D
 const MARGIN: int = 14              # ızgara çevresindeki kırsal alan (kare)
 const GRASS_TINT: Color = Color(0.78, 0.95, 0.62)
+var _district_sel: int = 0
 var _line_draft: Array = []          # hat çizerken seçilen durak oid'leri
 const CAR_COLORS: Array[Color] = [Color("e5e7eb"), Color("1f2937"), Color("b91c1c"), Color("1d4ed8"), Color("ca8a04"), Color("166534")]
 
@@ -478,6 +484,9 @@ func _draw_fx() -> void:
 			_cv.draw_colored_polygon(_diamond(t, 0.06), Color(col.r, col.g, col.b, 0.8))
 	elif overlay != "":
 		_draw_overlay(p)
+	_draw_disaster_ground(p)
+	if overlay == "district" or tool == "district" or tool == "undistrict":
+		_draw_districts(p)
 	_draw_lines(p)
 	_draw_draft(p)
 	if not _preview.is_empty():
@@ -499,6 +508,106 @@ func _draw_fx() -> void:
 		var sv: String = String(CityPlanner.pdef(String(o["id"])).get("service", ""))
 		if sv != "":
 			_draw_radius(o, Color("fde047"))
+
+
+# --- Semtler ve afetler (çizim) -------------------------------------------------------------
+
+func _draw_districts(p: Dictionary) -> void:
+	var ds: Array = p.get("districts", [])
+	var dm: Dictionary = p.get("dmap", {})
+	for t: Vector2i in dm:
+		var i: int = int(dm[t])
+		if i >= ds.size():
+			continue
+		var col: Color = CityPlanner.DISTRICT_COLORS[int(ds[i]["color"]) % CityPlanner.DISTRICT_COLORS.size()]
+		_cv.draw_colored_polygon(_diamond(t, 0.0), Color(col.r, col.g, col.b, 0.28))
+		# Semt sınırı: komşusu başka semtte olan kenarlar
+		for d: Vector2i in DIRS:
+			if int(dm.get(t + d, -1)) != i:
+				var e: PackedVector2Array = _edge(t, d, 0.02)
+				if e.size() >= 2:
+					_cv.draw_line(e[0], e[1], Color(col.r, col.g, col.b, 0.95), 3.0)
+	var font: Font = ThemeDB.fallback_font
+	var centers: Dictionary = CityPlanner.district_centers(city_id)
+	for i: int in centers:
+		if i >= ds.size():
+			continue
+		var col2: Color = CityPlanner.DISTRICT_COLORS[int(ds[i]["color"]) % CityPlanner.DISTRICT_COLORS.size()]
+		var at: Vector2 = _iso(centers[i])
+		var nm: String = String(ds[i]["name"]).to_upper()
+		var w: float = font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+		_cv.draw_string_outline(font, at - Vector2(w * 0.5, -8), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 6, Color(0, 0, 0, 0.75))
+		_cv.draw_string(font, at - Vector2(w * 0.5, -8), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, col2.lightened(0.3))
+		var pols: Array = ds[i]["policies"]
+		if not pols.is_empty():
+			var ic: String = ""
+			for pol: String in pols:
+				ic += String(CityPlanner.POLICIES[pol]["icon"])
+			var w2: float = font.get_string_size(ic, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+			_cv.draw_string(font, at - Vector2(w2 * 0.5, -30), ic, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
+
+
+## Enkaz, sel suyu ve kimyasal sızıntı (zemin).
+func _draw_disaster_ground(p: Dictionary) -> void:
+	for t: Vector2i in p.get("flood", {}):
+		_cv.draw_colored_polygon(_diamond(t, 0.0), Color(0.25, 0.45, 0.75, 0.55))
+	for t: Vector2i in p.get("spill", {}):
+		_cv.draw_colored_polygon(_diamond(t, -0.6), Color(0.55, 0.85, 0.15, 0.35))
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	for t: Vector2i in p.get("ruins", {}):
+		_cv.draw_colored_polygon(_diamond(t, 0.06), Color(0.24, 0.21, 0.19, 0.95))
+		rng.seed = t.x * 7919 + t.y * 104729
+		for k: int in 9:
+			var q: Vector2 = Vector2(t) + Vector2(rng.randf_range(0.15, 0.85), rng.randf_range(0.15, 0.85))
+			var sp: Vector2 = _iso(q)
+			var r: float = rng.randf_range(2.5, 6.0)
+			_cv.draw_colored_polygon(PackedVector2Array([sp + Vector2(-r, 0), sp + Vector2(0, -r * 0.8), sp + Vector2(r, 0), sp + Vector2(0, r * 0.5)]),
+				Color(0.45, 0.4, 0.36).darkened(rng.randf_range(0.0, 0.5)))
+		var c0: Vector2 = _iso(Vector2(t) + Vector2(0.5, 0.5))
+		_cv.draw_line(c0 + Vector2(-12, -3), c0 + Vector2(10, -9), Color(0.15, 0.1, 0.08), 2.5)
+		_cv.draw_line(c0 + Vector2(-6, 4), c0 + Vector2(13, 1), Color(0.2, 0.14, 0.1), 2.0)
+
+
+## Yanan binalar (alev, kıvılcım), enkaz dumanı, çöp torbaları; her karede.
+func _draw_disaster_anim(p: Dictionary, time: float, vis: Rect2) -> void:
+	for t: Vector2i in p.get("fires", {}):
+		var c: Vector2 = _iso(Vector2(t) + Vector2(0.5, 0.5))
+		if not vis.has_point(c):
+			continue
+		for k: int in 7:
+			var ph: float = fmod(time * 1.6 + k * 0.37, 1.0)
+			var x: float = sin(k * 2.1 + time * 3.0) * 10.0
+			var h: float = ph * 46.0
+			var r: float = (1.0 - ph) * 11.0 + 3.0
+			var col: Color = Color(1.0, 0.85, 0.3).lerp(Color(0.9, 0.2, 0.05), ph)
+			col.a = 0.9 * (1.0 - ph)
+			_cv.draw_circle(c + Vector2(x, -h), r, col)
+		for k2: int in 4:
+			var ph2: float = fmod(time * 0.5 + k2 * 0.25, 1.0)
+			_cv.draw_circle(c + Vector2(sin(k2 + time) * 14.0 + ph2 * 18.0, -50.0 - ph2 * 70.0), 8.0 + ph2 * 18.0,
+				Color(0.15, 0.13, 0.12, 0.5 * (1.0 - ph2)))
+	for t: Vector2i in p.get("ruins", {}):
+		var c2: Vector2 = _iso(Vector2(t) + Vector2(0.5, 0.5))
+		if not vis.has_point(c2):
+			continue
+		var ph3: float = fmod(time * 0.35 + (t.x * 13 + t.y * 7) * 0.1, 1.0)
+		_cv.draw_circle(c2 + Vector2(ph3 * 10.0, -10.0 - ph3 * 50.0), 5.0 + ph3 * 12.0, Color(0.45, 0.43, 0.42, 0.35 * (1.0 - ph3)))
+	if _board.scale.x < 0.45:
+		return
+	for oid: int in p["objs"]:
+		var o: Dictionary = p["objs"][oid]
+		if o["kind"] != "z" or float(o.get("trash", 0.0)) < CityPlanner.TRASH_BAD:
+			continue
+		var base: Vector2 = _iso(Vector2(o["pos"]) + Vector2(0.82, 0.55))
+		if not vis.has_point(base):
+			continue
+		var n: int = clampi(int(float(o["trash"]) / 3.0), 1, 5)
+		for k3: int in n:
+			var bp: Vector2 = base + Vector2((k3 % 3) * 6.0 - 6.0, -(k3 / 3) * 5.0)
+			_cv.draw_circle(bp, 4.2, Color(0.1, 0.1, 0.1))
+			_cv.draw_circle(bp + Vector2(-1, -1), 3.2, Color(0.2, 0.22, 0.2))
+		var fly: float = time * 4.0 + oid
+		_cv.draw_circle(base + Vector2(sin(fly) * 7.0, -12.0 + cos(fly * 1.3) * 3.0), 1.2, Color(0, 0, 0, 0.8))
 
 
 # --- Çizim yardımcıları -----------------------------------------------------------------
@@ -595,6 +704,22 @@ func _overlay_color(o: Dictionary) -> Color:
 			return Color(0.3, 1.0, 0.45) if o.get("park", false) else Color(1.0, 0.3, 0.25)
 		"noise":
 			return Color(1.0, 0.45, 0.2) if o.get("noise", false) else Color(0.3, 1.0, 0.45)
+		"garbage":
+			var tr: float = float(o.get("trash", 0.0))
+			if tr >= CityPlanner.TRASH_BAD:
+				return Color(0.9, 0.25, 0.2)
+			return Color(1.0, 0.8, 0.25) if tr > 0.5 or not (o.get("cov", []) as Array).has("garbage") else Color(0.3, 1.0, 0.45)
+		"death":
+			if o["id"] != "r":
+				return Color(0, 0, 0, 0)
+			var dd: float = float(o.get("dead", 0.0))
+			if dd >= CityPlanner.DEAD_BAD:
+				return Color(0.9, 0.25, 0.2)
+			return Color(1.0, 0.8, 0.25) if dd > 0.3 or not (o.get("cov", []) as Array).has("death") else Color(0.3, 1.0, 0.45)
+		"disaster":
+			return Color(0.3, 1.0, 0.45) if (o.get("cov", []) as Array).has("disaster") else Color(1.0, 0.45, 0.2)
+		"district":
+			return Color(0, 0, 0, 0)
 		"transit":
 			var ts: float = float(o.get("ts", 0.0))
 			return Color(1.0, 0.3, 0.25) if ts <= 0.0 else Color(0.5, 0.8, 1.0).lerp(Color(0.2, 0.4, 1.0), ts)
@@ -764,8 +889,12 @@ func _build_hud() -> void:
 	_sel_card.offset_bottom = -190
 	_sel_card.visible = false
 	add_child(_sel_card)
+	var isc: ScrollContainer = ScrollContainer.new()
+	isc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_sel_card.add_child(isc)
 	_info_box = VBoxContainer.new()
-	_sel_card.add_child(_info_box)
+	_info_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	isc.add_child(_info_box)
 
 
 func _show_category(i: int) -> void:
@@ -844,7 +973,7 @@ func _tool_tile(key: String) -> void:
 	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(ic)
 	if icon_tex == null:
-		var sym: Label = UIKit.label(v, { "road": "═", "avenue": "☰", "highway": "⇶", "dezone": "▢", "bulldoze": "⛏" }.get(key, "•"), 20)
+		var sym: Label = UIKit.label(v, { "road": "═", "avenue": "☰", "highway": "⇶", "dezone": "▢", "bulldoze": "⛏", "district": "▦", "undistrict": "⬚" }.get(key, "•"), 20)
 		sym.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		ic.queue_free()
 	var t: Label = UIKit.label(v, title, 12)
@@ -867,6 +996,8 @@ func _set_tool(t: String) -> void:
 	_line_draft.clear()
 	if t.begins_with("line:") or (t == "" and _selected_oid == 0):
 		_show_lines()
+	elif t == "district" or t == "undistrict":
+		_show_districts()
 	_preview.clear()
 	_drag_from = Vector2i(-1, -1)
 	_ghost.visible = false
@@ -926,6 +1057,31 @@ func _refresh_stats() -> void:
 		UIKit.kv(_stats_box, "✈ Turizm geliri", "+%.1f altın/ay" % float(s.get("tourism", 0.0)), UIKit.GOOD)
 	UIKit.bar_row(_stats_box, "Toplu taşıma", float(s.get("transit_share", 0.0)), Color("38bdf8"),
 		"%d%% yolculuk  •  %sK yolcu" % [roundi(float(s.get("transit_share", 0.0)) * 100.0), UIKit.fmt(float(s.get("riders", 0.0)) / 1000.0)])
+	var gp: float = float(s.get("garbage_prod", 0.0))
+	var gcap: float = float(s.get("garbage_cap", 0.0))
+	var gr: float = clampf(gcap / maxf(0.01, gp), 0.0, 1.0) if gp > 0.0 else 1.0
+	UIKit.bar_row(_stats_box, "Çöp toplama", gr * float(s.get("garbage_cov", 0.0)), UIKit.GOOD if int(s.get("trash_bad", 0)) == 0 else (UIKit.WARN if int(s.get("trash_bad", 0)) < 5 else UIKit.BAD),
+		"%d kap. / %d çöp • %d dolu" % [roundi(gcap), roundi(gp), int(s.get("trash_bad", 0))])
+	if float(s.get("lf_cap", 0.0)) > 0.0:
+		var lf: float = float(s["lf_fill"]) / float(s["lf_cap"])
+		UIKit.bar_row(_stats_box, "Depolama alanı", lf, UIKit.GOOD if lf < 0.7 else (UIKit.WARN if lf < 0.95 else UIKit.BAD), "%d%% dolu" % roundi(lf * 100.0))
+	var dp: float = float(s.get("death_prod", 0.0))
+	var dcap: float = float(s.get("death_cap", 0.0))
+	UIKit.bar_row(_stats_box, "Cenaze hizmeti", float(s["coverage"].get("death", 0.0)) * (clampf(dcap / maxf(0.01, dp), 0.0, 1.0) if dp > 0.0 else 1.0),
+		UIKit.GOOD if int(s.get("dead_bad", 0)) == 0 else UIKit.BAD, "%d kap. / %d • %d bekleyen" % [roundi(dcap), roundi(dp), int(s.get("dead_bad", 0))])
+	var pl: Dictionary = CityPlanner.plan_of(city_id)
+	if int(pl.get("epidemic", 0)) > 0 or not pl.get("ruins", {}).is_empty() or not pl.get("flood", {}).is_empty():
+		var ach: HFlowContainer = HFlowContainer.new()
+		ach.add_theme_constant_override("h_separation", 4)
+		_stats_box.add_child(ach)
+		if int(pl.get("epidemic", 0)) > 0:
+			UIKit.chip(ach, "🦠 Salgın: %d ay" % int(pl["epidemic"]), UIKit.BAD, "Nüfus her ay %1 azalır, mutluluk −15. Hastane ve afet merkezi kısaltır.")
+		if not pl.get("ruins", {}).is_empty():
+			UIKit.chip(ach, "🏚 Enkaz: %d kare" % pl["ruins"].size(), UIKit.WARN, "Birkaç ayda temizlenir; buldozerle hemen kaldırabilirsin.")
+		if not pl.get("flood", {}).is_empty():
+			UIKit.chip(ach, "🌊 Sel suları", Color("60a5fa"))
+	if float(s.get("policy_cost", 0.0)) > 0.0:
+		UIKit.kv(_stats_box, "Semt politikaları", "−%.1f altın/ay" % float(s["policy_cost"]), UIKit.WARN)
 	UIKit.kv(_stats_box, "Hizmet bakımı", "−%.1f altın/ay" % s["upkeep"], UIKit.BAD)
 	UIKit.label(_stats_box, "TALEP", 11, UIKit.DIM)
 	for z: Array in [["r", "Konut"], ["c", "Ticaret"], ["i", "Sanayi"]]:
@@ -936,7 +1092,7 @@ func _refresh_stats() -> void:
 	var chips: HFlowContainer = HFlowContainer.new()
 	chips.add_theme_constant_override("h_separation", 4)
 	_stats_box.add_child(chips)
-	for sv: String in ["police", "fire", "health", "education", "park"]:
+	for sv: String in ["police", "fire", "health", "education", "park", "disaster"]:
 		var v: float = float(cov.get(sv, 0.0))
 		UIKit.chip(chips, "%s %d%%" % [CityPlanner.SERVICE_NAMES[sv], roundi(v * 100.0)],
 			UIKit.GOOD if v >= 0.7 else (UIKit.WARN if v >= 0.3 else UIKit.BAD), "Konutların bu hizmetle kapsanan oranı")
@@ -970,6 +1126,17 @@ func _show_selected() -> void:
 			UIKit.chip(chips, "✔ Otopark" if o.get("park", false) else "✗ Otopark — park yeri sorunu", UIKit.GOOD if o.get("park", false) else UIKit.BAD)
 		if o.get("noise", false):
 			UIKit.chip(chips, "🔊 Otoyol gürültüsü", UIKit.WARN)
+		UIKit.chip(chips, ("✔ " if have.has("garbage") else "✗ ") + "Çöp toplama", UIKit.GOOD if have.has("garbage") else UIKit.BAD)
+		if float(o.get("trash", 0.0)) >= CityPlanner.TRASH_BAD:
+			UIKit.chip(chips, "🗑 Çöp birikti (%d)" % roundi(float(o["trash"])), UIKit.BAD, "Arazi değeri −12, kirlilik artar; salgın riski")
+		if o["id"] == "r":
+			UIKit.chip(chips, ("✔ " if have.has("death") else "✗ ") + "Cenaze hizmeti", UIKit.GOOD if have.has("death") else UIKit.BAD)
+			if float(o.get("dead", 0.0)) >= CityPlanner.DEAD_BAD:
+				UIKit.chip(chips, "⚰ Bekleyen cenaze", UIKit.BAD, "Arazi değeri −18; salgın riski")
+		var di: int = CityPlanner.district_at(city_id, o["pos"])
+		if di >= 0 and di < CityPlanner.districts(city_id).size():
+			var dd: Dictionary = CityPlanner.districts(city_id)[di]
+			UIKit.chip(chips, "▦ " + String(dd["name"]), CityPlanner.DISTRICT_COLORS[int(dd["color"]) % CityPlanner.DISTRICT_COLORS.size()])
 		var need: String = ""
 		if int(o["level"]) == 1:
 			need = "Gelişmek için: arazi değeri %45+, yeterli elektrik ve su."
@@ -990,6 +1157,12 @@ func _show_selected() -> void:
 				UIKit.kv(_info_box, "Kapsama", "%s • yarıçap %d" % [CityPlanner.SERVICE_NAMES.get(d["service"], ""), int(d.get("radius", 0))])
 			if float(d.get("power", 0.0)) != 0.0:
 				UIKit.kv(_info_box, "Elektrik", "%+d MW" % int(d["power"]))
+			if d.has("garbage_rate") or d.has("death_rate"):
+				UIKit.kv(_info_box, "Kapasite", "%d / ay" % int(d.get("garbage_rate", d.get("death_rate", 0))))
+			if d.has("garbage_cap") or d.has("death_cap"):
+				var fl: float = CityPlanner.landfill_fill(o)
+				UIKit.bar_row(_info_box, "Doluluk", fl, UIKit.GOOD if fl < 0.7 else (UIKit.WARN if fl < 1.0 else UIKit.BAD),
+					"DOLU" if fl >= 1.0 else "%d%%" % roundi(fl * 100.0))
 		else:
 			UIKit.hint(_info_box, "Şehrin merkezi. Küçük bir jeneratör ve su deposu var (+4 MW, +4 su).")
 	var sk: String = CityPlanner.stop_kind(p, _selected_oid)
@@ -1151,6 +1324,15 @@ func _apply(a: Vector2i, b: Vector2i) -> void:
 				err = "Bölgelenecek uygun kare yok (yola en fazla 3 kare uzak, boş alan)"
 		"dezone":
 			CityPlanner.zone(city_id, CityPlanner.rect_tiles(a, b), "")
+		"district":
+			if CityPlanner.districts(city_id).is_empty():
+				_district_sel = CityPlanner.add_district(city_id)
+			_district_sel = clampi(_district_sel, 0, CityPlanner.districts(city_id).size() - 1)
+			CityPlanner.paint_district(city_id, CityPlanner.rect_tiles(a, b), _district_sel)
+			_show_districts()
+		"undistrict":
+			CityPlanner.paint_district(city_id, CityPlanner.rect_tiles(a, b), -1)
+			_show_districts()
 		"bulldoze":
 			CityPlanner.bulldoze(city_id, CityPlanner.rect_tiles(a, b))
 		_:
@@ -1356,6 +1538,10 @@ func _draw_anim() -> void:
 	# Arabalar (trafik yoğunluğuna göre)
 	var tr: Dictionary = p.get("traffic", {})
 	var vis: Rect2 = Rect2(-_board.position / _board.scale.x, get_viewport().get_visible_rect().size / _board.scale.x).grow(40.0)
+	var prev_cv: CanvasItem = _cv
+	_cv = _anim
+	_draw_disaster_anim(p, time, vis)
+	_cv = prev_cv
 	var budget: int = 900
 	var detail: bool = _board.scale.x >= 0.55
 	for t: Vector2i in tr:
@@ -1643,3 +1829,92 @@ func _plane(gp: Vector2, dir: Vector2, hgt: float, alpha: float) -> void:
 	_anim.draw_polyline(body + PackedVector2Array([body[0]]), Color(0.35, 0.4, 0.5, 0.8 * alpha), 1.0)
 	var tail: Vector2 = _iso(gp - dir * 0.52) + Vector2(0, -hgt - 4.0)
 	_anim.draw_line(tail, tail + Vector2(0, -6), Color(0.12, 0.35, 0.67, alpha), 3.0)
+
+
+# --- Semtler (yan panel) -----------------------------------------------------------------------
+
+func _show_districts() -> void:
+	if _info_box == null or not CityPlanner.has_plan(city_id):
+		return
+	UIKit.clear(_info_box)
+	_sel_card.visible = true
+	var ds: Array = CityPlanner.districts(city_id)
+	UIKit.label(_info_box, "SEMTLER", 12, UIKit.DIM)
+	if ds.is_empty():
+		UIKit.hint(_info_box, "Henüz semt yok. \"Semt boya\" aracıyla alan seç: ilk semt otomatik açılır. Her semte ayrı politika uygulayabilirsin.")
+	_district_sel = clampi(_district_sel, 0, maxi(0, ds.size() - 1))
+	for i: int in ds.size():
+		var d: Dictionary = ds[i]
+		var col: Color = CityPlanner.DISTRICT_COLORS[int(d["color"]) % CityPlanner.DISTRICT_COLORS.size()]
+		var sel: bool = i == _district_sel
+		var row: HBoxContainer = HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		_info_box.add_child(row)
+		var pick: Button = Button.new()
+		pick.text = "●" if sel else "○"
+		pick.add_theme_color_override("font_color", col)
+		pick.tooltip_text = "Boyanacak semt olarak seç"
+		pick.pressed.connect(func() -> void:
+			_district_sel = i
+			if tool != "district":
+				_set_tool("district")
+			else:
+				_show_districts())
+		row.add_child(pick)
+		var le: LineEdit = LineEdit.new()
+		le.text = String(d["name"])
+		le.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		le.add_theme_color_override("font_color", col.lightened(0.2))
+		le.text_submitted.connect(func(t: String) -> void:
+			CityPlanner.rename_district(city_id, i, t)
+			_fx.queue_redraw())
+		le.focus_exited.connect(func() -> void:
+			CityPlanner.rename_district(city_id, i, le.text)
+			_fx.queue_redraw())
+		row.add_child(le)
+		UIKit.button(row, "✕", func() -> String:
+			CityPlanner.remove_district(city_id, i)
+			_show_districts()
+			_fx.queue_redraw()
+			return "", "Semti kaldır (binalar kalır)")
+		var info: Dictionary = CityPlanner.district_info(city_id, i)
+		UIKit.label(_info_box, "%d kare • %d bina • %sK konut • değer %d%%%s" % [int(info["tiles"]), int(info["buildings"]),
+			UIKit.fmt(float(info["housing"]) / 1000.0), roundi(float(info["lv"]) * 100.0),
+			("  • politika −%.2f/ay" % float(info["cost"])) if float(info["cost"]) > 0.0 else ""], 11, UIKit.DIM, true)
+		if not sel:
+			var pf: HFlowContainer = HFlowContainer.new()
+			_info_box.add_child(pf)
+			for pol: String in d["policies"]:
+				UIKit.chip(pf, "%s %s" % [CityPlanner.POLICIES[pol]["icon"], CityPlanner.POLICIES[pol]["name"]], col)
+			continue
+		var g: GridContainer = UIKit.grid(_info_box, 1, 0)
+		for pol: String in CityPlanner.POLICIES:
+			var pd: Dictionary = CityPlanner.POLICIES[pol]
+			var cb: CheckButton = CheckButton.new()
+			cb.text = "%s %s" % [pd["icon"], pd["name"]]
+			cb.add_theme_font_size_override("font_size", 12)
+			cb.custom_minimum_size.y = 26
+			cb.button_pressed = (d["policies"] as Array).has(pol)
+			cb.disabled = _readonly or not CityPlanner.policy_unlocked(city_id, pol)
+			cb.tooltip_text = "%s\nMaliyet: bina başına %.3f altın/ay%s" % [pd["desc"], float(pd["cost"]),
+				("\nTeknoloji: " + String(pd["tech"])) if not CityPlanner.policy_unlocked(city_id, pol) else ""]
+			cb.toggled.connect(func(on: bool) -> void:
+				var err: String = CityPlanner.set_policy(city_id, i, pol, on)
+				if err != "":
+					GameManager.notify(err, "bad")
+				_fx.queue_redraw())
+			g.add_child(cb)
+	if not _readonly and ds.size() < CityPlanner.DISTRICT_MAX:
+		UIKit.button(_info_box, "＋ Yeni semt", func() -> String:
+			_district_sel = CityPlanner.add_district(city_id)
+			if tool != "district":
+				_set_tool("district")
+			else:
+				_show_districts()
+			return "", "Yeni semt aç, sonra haritada sürükleyerek boya")
+	var dl: Array = CityPlanner.plan_of(city_id).get("dlog", [])
+	if not dl.is_empty():
+		UIKit.label(_info_box, "AFET KAYDI", 12, UIKit.DIM)
+		for k: int in range(dl.size() - 1, -1, -1):
+			var e: Dictionary = dl[k]
+			UIKit.label(_info_box, "%s %s • %s: %s" % [CityPlanner.DISASTERS[e["kind"]]["icon"], e["date"], CityPlanner.DISASTERS[e["kind"]]["name"], e["text"]], 11, Color(0.9, 0.75, 0.7), true)
